@@ -1,5 +1,6 @@
 package com.motadata.websession.modules.keys.handler;
 
+import com.motadata.websession.common.util.HttpUtil;
 import com.motadata.websession.modules.keys.service.KeyService;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.RoutingContext;
@@ -16,7 +17,7 @@ public class KeyHandler
 
     public void handleGenerate(RoutingContext ctx)
     {
-        String userId = ctx.get("user.id") != null ? ctx.get("user.id") : ctx.get("userId");
+        String userId = HttpUtil.userId(ctx);
 
         JsonObject body = ctx.body().asJsonObject();
 

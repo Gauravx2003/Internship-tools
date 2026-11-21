@@ -1,20 +1,40 @@
 package com.motadata.websession.modules.credentials.repository;
 
+import com.motadata.websession.common.Constants;
+import com.motadata.websession.common.util.DbUtil;
 import io.vertx.core.Future;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.sqlclient.Pool;
 import io.vertx.sqlclient.Row;
 import io.vertx.sqlclient.Tuple;
 
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public class PgCredentialRepository implements CredentialRepository
 {
+
+    private static final String COLUMNS = "id, name, username, auth_type, created_at, updated_at";
+
+    private static final String INSERT = "INSERT INTO credentials (id, user_id, name, username, auth_type, encrypted_secret) "
+        + "VALUES ($1, $2, $3, $4, $5, $6) RETURNING " + COLUMNS;
+
+    private static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM credentials WHERE user_id = $1 AND id = $2";
+
+    private static final String LIST_BY_USER = "SELECT " + COLUMNS + " FROM credentials WHERE user_id = $1 ORDER BY created_at DESC";
+
+    private static final String UPDATE = "UPDATE credentials SET "
+        + "name = COALESCE($3, name), "
+        + "username = COALESCE($4, username), "
+        + "auth_type = COALESCE($5, auth_type), "
+        + "encrypted_secret = COALESCE($6, encrypted_secret), "
+        + "updated_at = CURRENT_TIMESTAMP "
+        + "WHERE user_id = $1 AND id = $2 RETURNING " + COLUMNS;
+
+    private static final String DELETE = "DELETE FROM credentials WHERE user_id = $1 AND id = $2";
+
+    private static final String FIND_SECRET = "SELECT encrypted_secret FROM credentials WHERE user_id = $1 AND id = $2";
 
     private final Pool pool;
 
@@ -24,142 +44,81 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<JsonObject> create(JsonObject credential)
+    public Future<JsonObject> create(String userId, JsonObject credential)
     {
-        String sql = "INSERT INTO credentials (id, user_id, name, username, auth_type, encrypted_secret, created_at, updated_at) "
-
-            + "VALUES ($1, $2, $3, $4, $5, $6, $7, $8) "
-
-            + "RETURNING id, user_id, name, username, auth_type, encrypted_secret, created_at, updated_at";
-
-        String createdAtStr = credential.getString("created.at");
-
-        OffsetDateTime createdAt = createdAtStr != null
-
-            ? Instant.parse(createdAtStr).atOffset(ZoneOffset.UTC)
-
-            : OffsetDateTime.now(ZoneOffset.UTC);
-
-        String updatedAtStr = credential.getString("updated.at");
-
-        OffsetDateTime updatedAt = updatedAtStr != null
-
-            ? Instant.parse(updatedAtStr).atOffset(ZoneOffset.UTC)
-
-            : OffsetDateTime.now(ZoneOffset.UTC);
-
-        String userId = credential.getString("user.id");
-
-        if (userId == null)
-        {
-            userId = credential.getString("userId");
-        }
-
         Tuple params = Tuple.of(
-            credential.getString("id"),
+            UUID.randomUUID().toString(),
             userId,
-            credential.getString("name"),
-            credential.getString("username"),
-            credential.getString("authType", "password"),
-            credential.getString("encryptedSecret"),
-            createdAt,
-            updatedAt
+            credential.getString(Constants.NAME),
+            credential.getString(Constants.USERNAME),
+            credential.getString(Constants.AUTH_TYPE),
+            credential.getString(Constants.ENCRYPTED_SECRET)
         );
 
-        return pool.preparedQuery(sql)
-
+        return pool.preparedQuery(INSERT)
             .execute(params)
-
-            .map(rows ->
-            {
-                Row row = rows.iterator().next();
-
-                return mapRow(row);
-            });
+            .map(rows -> mapRow(rows.iterator().next()));
     }
 
     @Override
-    public Future<Optional<JsonObject>> findById(String id, String userId)
+    public Future<Optional<JsonObject>> findById(String userId, String id)
     {
-        String sql = "SELECT id, user_id, name, username, auth_type, encrypted_secret, created_at, updated_at "
-
-            + "FROM credentials WHERE id = $1 AND user_id = $2";
-
-        return pool.preparedQuery(sql)
-
-            .execute(Tuple.of(id, userId))
-
-            .map(rows ->
-            {
-                if (rows == null || !rows.iterator().hasNext())
-                {
-                    return Optional.empty();
-                }
-
-                return Optional.of(mapRow(rows.iterator().next()));
-            });
+        return pool.preparedQuery(FIND_BY_ID)
+            .execute(Tuple.of(userId, id))
+            .map(rows -> DbUtil.first(rows, this::mapRow));
     }
 
     @Override
-    public Future<List<JsonObject>> listByUserId(String userId)
+    public Future<JsonArray> listByUserId(String userId)
     {
-        String sql = "SELECT id, user_id, name, username, auth_type, encrypted_secret, created_at, updated_at "
-
-            + "FROM credentials WHERE user_id = $1 ORDER BY created_at DESC";
-
-        return pool.preparedQuery(sql)
-
+        return pool.preparedQuery(LIST_BY_USER)
             .execute(Tuple.of(userId))
-
-            .map(rows ->
-            {
-                List<JsonObject> list = new ArrayList<>();
-
-                for (Row row : rows)
-                {
-                    list.add(mapRow(row));
-                }
-
-                return list;
-            });
+            .map(rows -> DbUtil.all(rows, this::mapRow));
     }
 
     @Override
-    public Future<Boolean> deleteById(String id, String userId)
+    public Future<Optional<JsonObject>> update(String userId, String id, JsonObject credential)
     {
-        String sql = "DELETE FROM credentials WHERE id = $1 AND user_id = $2";
+        Tuple params = Tuple.of(
+            userId,
+            id,
+            credential.getString(Constants.NAME),
+            credential.getString(Constants.USERNAME),
+            credential.getString(Constants.AUTH_TYPE),
+            credential.getString(Constants.ENCRYPTED_SECRET)
+        );
 
-        return pool.preparedQuery(sql)
+        return pool.preparedQuery(UPDATE)
+            .execute(params)
+            .map(rows -> DbUtil.first(rows, this::mapRow));
+    }
 
-            .execute(Tuple.of(id, userId))
-
+    @Override
+    public Future<Boolean> delete(String userId, String id)
+    {
+        return pool.preparedQuery(DELETE)
+            .execute(Tuple.of(userId, id))
             .map(rows -> rows.rowCount() > 0);
+    }
+
+    @Override
+    public Future<Optional<String>> findEncryptedSecret(String userId, String id)
+    {
+        return pool.preparedQuery(FIND_SECRET)
+            .execute(Tuple.of(userId, id))
+            .map(rows -> rows.size() == 0
+                ? Optional.<String>empty()
+                : Optional.of(rows.iterator().next().getString("encrypted_secret")));
     }
 
     private JsonObject mapRow(Row row)
     {
-        OffsetDateTime createdAt = row.getOffsetDateTime("created_at");
-
-        OffsetDateTime updatedAt = row.getOffsetDateTime("updated_at");
-
-        String userId = row.getString("user_id");
-
         return new JsonObject()
-
-            .put("id", row.getString("id"))
-
-            .put("user.id", userId)
-
-            .put("name", row.getString("name"))
-
-            .put("username", row.getString("username"))
-
-            .put("authType", row.getString("auth_type"))
-
-            .put("encryptedSecret", row.getString("encrypted_secret"))
-
-            .put("created.at", createdAt != null ? createdAt.toInstant().toString() : null)
-
-            .put("updated.at", updatedAt != null ? updatedAt.toInstant().toString() : null);
+            .put(Constants.ID, row.getString("id"))
+            .put(Constants.NAME, row.getString("name"))
+            .put(Constants.USERNAME, row.getString("username"))
+            .put(Constants.AUTH_TYPE, row.getString("auth_type"))
+            .put(Constants.CREATED_AT, DbUtil.timestamp(row, "created_at"))
+            .put(Constants.UPDATED_AT, DbUtil.timestamp(row, "updated_at"));
     }
 }

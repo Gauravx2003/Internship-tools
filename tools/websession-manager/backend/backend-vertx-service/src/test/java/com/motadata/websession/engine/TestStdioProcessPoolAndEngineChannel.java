@@ -47,7 +47,7 @@ public class TestStdioProcessPoolAndEngineChannel
     {
         AppConfig config = new AppConfig(
             8888, "localhost", 5432, "test", "test", "test",
-            15, 7, false, "key", 5, binaryPath
+            15, false, "key", 5, binaryPath
         );
 
         StdioPipeEngineChannel channel = new StdioPipeEngineChannel(vertx, config);
@@ -106,7 +106,7 @@ public class TestStdioProcessPoolAndEngineChannel
         int capN = 3;
         AppConfig config = new AppConfig(
             8888, "localhost", 5432, "test", "test", "test",
-            15, 7, false, "key", capN, binaryPath
+            15, false, "key", capN, binaryPath
         );
 
         StdioProcessPool pool = new StdioProcessPool(vertx, config);
@@ -193,7 +193,7 @@ public class TestStdioProcessPoolAndEngineChannel
     {
         AppConfig config = new AppConfig(
             8888, "localhost", 5432, "test", "test", "test",
-            15, 7, false, "key", 5, binaryPath
+            15, false, "key", 5, binaryPath
         );
 
         StdioProcessPool pool = new StdioProcessPool(vertx, config);
@@ -235,7 +235,7 @@ public class TestStdioProcessPoolAndEngineChannel
     {
         AppConfig config = new AppConfig(
             8888, "localhost", 5432, "test", "test", "test",
-            15, 7, false, "key", 5, binaryPath
+            15, false, "key", 5, binaryPath
         );
 
         // Set idle timeout to 150ms

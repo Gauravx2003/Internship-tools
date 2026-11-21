@@ -1,20 +1,26 @@
 package com.motadata.websession.common.error;
 
-public enum ErrorCodes {
+public enum ErrorCodes
+{
 
-  UNAUTHORIZED("UNAUTHORIZED"),
-  FORBIDDEN("FORBIDDEN"),
-  SESSION_EXPIRED("SESSION_EXPIRED"),
-  INVALID_REQUEST("INVALID_REQUEST"),
-  INVALID_CREDENTIALS("INVALID_CREDENTIALS"),;
+    UNAUTHORIZED,
 
-  private final String code;
+    FORBIDDEN,
 
-  ErrorCodes(String code) {
-    this.code = code;
-  }
+    SESSION_EXPIRED,
 
-  public String getCode() {
-    return code;
-  }
+    INVALID_REQUEST,
+
+    INVALID_CREDENTIALS,
+
+    USER_ALREADY_EXISTS,
+
+    CREDENTIAL_NOT_FOUND,
+
+    HOST_NOT_FOUND;
+
+    public String getCode()
+    {
+        return name();
+    }
 }

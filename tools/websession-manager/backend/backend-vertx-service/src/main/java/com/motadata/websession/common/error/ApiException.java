@@ -1,6 +1,5 @@
 package com.motadata.websession.common.error;
 
-import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
 public class ApiException extends RuntimeException
@@ -19,6 +18,11 @@ public class ApiException extends RuntimeException
         this.errorCode = errorCode;
     }
 
+    public ApiException(int statusCode, ErrorCodes errorCode, String message)
+    {
+        this(statusCode, errorCode.getCode(), message);
+    }
+
     public int getStatusCode()
     {
         return statusCode;
@@ -31,16 +35,11 @@ public class ApiException extends RuntimeException
 
     public JsonObject toErrorJson(String requestId)
     {
-        JsonObject errorObj = new JsonObject()
-
+        JsonObject error = new JsonObject()
             .put("code", errorCode)
-
             .put("message", getMessage())
-
-            //.put("details", new JsonArray())
-
             .put("requestId", requestId != null ? requestId : "");
 
-        return new JsonObject().put("error", errorObj);
+        return new JsonObject().put("error", error);
     }
 }

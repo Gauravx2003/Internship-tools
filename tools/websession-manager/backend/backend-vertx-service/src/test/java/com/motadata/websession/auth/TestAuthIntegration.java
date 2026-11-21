@@ -1,8 +1,8 @@
 package com.motadata.websession.auth;
 
-import com.motadata.websession.common.error.ErrorCodes;
-import com.motadata.websession.modules.auth.handler.AuthHandler;
 import com.motadata.websession.backend_vertx_service.MainVerticle;
+import com.motadata.websession.common.Constants;
+import com.motadata.websession.common.error.ErrorCodes;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.client.WebClient;
@@ -14,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+/**
+ * Needs a running PostgreSQL configured through .env.
+ */
 @ExtendWith(VertxExtension.class)
 public class TestAuthIntegration
 {
@@ -34,229 +37,107 @@ public class TestAuthIntegration
     }
 
     @Test
-    void testHealthCheck(Vertx vertx, VertxTestContext testContext)
+    void testHealthCheck(VertxTestContext testContext)
     {
         client.get("/health")
             .send()
-            .onComplete(testContext.succeeding(response ->
+            .onComplete(testContext.succeeding(response -> testContext.verify(() ->
             {
-                testContext.verify(() ->
-                {
-                    Assertions.assertEquals(200, response.statusCode());
+                Assertions.assertEquals(200, response.statusCode());
 
-                    JsonObject body = response.bodyAsJsonObject();
+                Assertions.assertEquals("UP", response.bodyAsJsonObject().getString("status"));
 
-                    Assertions.assertNotNull(body);
-
-                    Assertions.assertEquals("UP", body.getString("status"));
-
-                    testContext.completeNow();
-                });
-            }));
+                testContext.completeNow();
+            })));
     }
 
     @Test
-    void testCompleteAuthLifecycle(Vertx vertx, VertxTestContext testContext)
+    void testRegisterLoginMeLogout(VertxTestContext testContext)
     {
-        String uniqueUser = "testuser_" + System.currentTimeMillis();
+        String username = "testuser_" + System.currentTimeMillis();
 
-        String password = "SecurePassword@123";
+        JsonObject credentials = new JsonObject()
+            .put(Constants.USERNAME, username)
+            .put(Constants.PASSWORD, "SecurePassword@123");
 
-        JsonObject regPayload = new JsonObject()
-            .put("username", uniqueUser)
-            .put("password", password);
+        JsonObject wrongCredentials = credentials.copy().put(Constants.PASSWORD, "WrongPassword!999");
 
-        // Step 1: Register new user
         client.post("/api/v1/auth/register")
-            .sendJsonObject(regPayload)
-            .compose(regResp ->
+            .sendJsonObject(credentials)
+            .compose(registerResponse ->
             {
                 testContext.verify(() ->
                 {
-                    Assertions.assertEquals(201, regResp.statusCode());
+                    Assertions.assertEquals(201, registerResponse.statusCode());
 
-                    JsonObject userObj = regResp.bodyAsJsonObject().getJsonObject("user");
-
-                    Assertions.assertNotNull(userObj);
-
-                    Assertions.assertEquals(uniqueUser, userObj.getString("username"));
+                    Assertions.assertEquals(username, registerResponse.bodyAsJsonObject().getJsonObject(Constants.USER).getString(Constants.USERNAME));
                 });
 
-                // Step 2: Attempt login with invalid password (must fail 401)
-                JsonObject wrongLogin = new JsonObject()
-                    .put("username", uniqueUser)
-                    .put("password", "WrongPassword!999");
-
-                return client.post("/api/v1/auth/login").sendJsonObject(wrongLogin);
+                return client.post("/api/v1/auth/register").sendJsonObject(credentials);
             })
-            .compose(wrongResp ->
+            .compose(duplicateResponse ->
+            {
+                testContext.verify(() -> Assertions.assertEquals(409, duplicateResponse.statusCode()));
+
+                return client.post("/api/v1/auth/login").sendJsonObject(wrongCredentials);
+            })
+            .compose(wrongLoginResponse ->
             {
                 testContext.verify(() ->
                 {
-                    Assertions.assertEquals(401, wrongResp.statusCode());
+                    Assertions.assertEquals(401, wrongLoginResponse.statusCode());
 
-                    JsonObject err = wrongResp.bodyAsJsonObject().getJsonObject("error");
-
-                    Assertions.assertEquals(ErrorCodes.INVALID_CREDENTIALS.getCode(), err.getString("code"));
+                    Assertions.assertEquals(ErrorCodes.INVALID_CREDENTIALS.getCode(), wrongLoginResponse.bodyAsJsonObject().getJsonObject("error").getString("code"));
                 });
 
-                // Step 3: Login with valid credentials
-                JsonObject validLogin = new JsonObject()
-                    .put("username", uniqueUser)
-                    .put("password", password);
-
-                return client.post("/api/v1/auth/login").sendJsonObject(validLogin);
+                return client.post("/api/v1/auth/login").sendJsonObject(credentials);
             })
-            .compose(loginResp ->
+            .compose(loginResponse ->
             {
-                String accessToken = loginResp.bodyAsJsonObject().getString("accessToken");
-                String token = loginResp.bodyAsJsonObject().getString("token");
-                String refreshToken = loginResp.bodyAsJsonObject().getString("refreshToken");
+                String accessToken = loginResponse.bodyAsJsonObject().getString(Constants.ACCESS_TOKEN);
 
                 testContext.verify(() ->
                 {
-                    Assertions.assertEquals(200, loginResp.statusCode());
+                    Assertions.assertEquals(200, loginResponse.statusCode());
 
-                    JsonObject userObj = loginResp.bodyAsJsonObject().getJsonObject("user");
-
-                    Assertions.assertEquals(uniqueUser, userObj.getString("username"));
-
-                    // Verify accessToken and refreshToken are returned
                     Assertions.assertNotNull(accessToken);
-                    Assertions.assertFalse(accessToken.isEmpty());
-                    Assertions.assertNotNull(token);
-                    Assertions.assertNotNull(refreshToken);
-                    Assertions.assertFalse(refreshToken.isEmpty());
 
-                    // Verify cookies are set
-                    String cookieHeader = loginResp.getHeader("Set-Cookie");
-                    Assertions.assertNotNull(cookieHeader);
-                    Assertions.assertTrue(cookieHeader.contains(AuthHandler.SESSION_COOKIE_NAME));
+                    Assertions.assertTrue(loginResponse.getHeader("Set-Cookie").contains(Constants.AUTH_COOKIE_NAME));
                 });
 
-                // Step 4: Call /auth/me with Bearer token header
                 return client.get("/api/v1/auth/me")
-                    .putHeader("Authorization", "Bearer " + accessToken)
-                    .send()
-                    .compose(meResp ->
-                    {
-                        testContext.verify(() ->
-                        {
-                            Assertions.assertEquals(200, meResp.statusCode());
-
-                            JsonObject meUser = meResp.bodyAsJsonObject().getJsonObject("user");
-
-                            Assertions.assertEquals(uniqueUser, meUser.getString("username"));
-                        });
-
-                        // Step 5: Refresh token rotation
-                        JsonObject refreshPayload = new JsonObject().put("refreshToken", refreshToken);
-
-                        return client.post("/api/v1/auth/refresh")
-                            .sendJsonObject(refreshPayload)
-                            .compose(refreshResp ->
-                            {
-                                testContext.verify(() ->
-                                {
-                                    Assertions.assertEquals(200, refreshResp.statusCode());
-                                    JsonObject rBody = refreshResp.bodyAsJsonObject();
-                                    Assertions.assertNotNull(rBody.getString("accessToken"));
-                                    Assertions.assertNotNull(rBody.getString("refreshToken"));
-                                    Assertions.assertNotEquals(refreshToken, rBody.getString("refreshToken"), "Refresh token must rotate");
-                                });
-
-                                String newAccessToken = refreshResp.bodyAsJsonObject().getString("accessToken");
-                                String newRefreshToken = refreshResp.bodyAsJsonObject().getString("refreshToken");
-
-                                // Step 6: Attempting to use the OLD rotated refresh token must fail with 401
-                                return client.post("/api/v1/auth/refresh")
-                                    .sendJsonObject(new JsonObject().put("refreshToken", refreshToken))
-                                    .compose(oldRefreshResp ->
-                                    {
-                                        testContext.verify(() ->
-                                        {
-                                            Assertions.assertEquals(401, oldRefreshResp.statusCode());
-                                        });
-
-                                        // Step 7: Logout using new access and refresh token
-                                        return client.post("/api/v1/auth/logout")
-                                            .putHeader("Authorization", "Bearer " + newAccessToken)
-                                            .sendJsonObject(new JsonObject().put("refreshToken", newRefreshToken))
-                                            .compose(logoutResp ->
-                                            {
-                                                testContext.verify(() ->
-                                                {
-                                                    Assertions.assertEquals(200, logoutResp.statusCode());
-                                                });
-
-                                                // Step 8: Verify refresh token is revoked in DB after logout (returns 401)
-                                                return client.post("/api/v1/auth/refresh")
-                                                    .sendJsonObject(new JsonObject().put("refreshToken", newRefreshToken));
-                                            });
-                                    });
-                            });
-                    });
+                    .putHeader("Authorization", Constants.BEARER_PREFIX + accessToken)
+                    .send();
             })
-            .onComplete(testContext.succeeding(finalResp ->
+            .compose(meResponse ->
             {
                 testContext.verify(() ->
                 {
-                    Assertions.assertEquals(401, finalResp.statusCode());
+                    Assertions.assertEquals(200, meResponse.statusCode());
 
-                    testContext.completeNow();
+                    Assertions.assertEquals(username, meResponse.bodyAsJsonObject().getJsonObject(Constants.USER).getString(Constants.USERNAME));
                 });
-            }));
+
+                return client.post("/api/v1/auth/logout").send();
+            })
+            .onComplete(testContext.succeeding(logoutResponse -> testContext.verify(() ->
+            {
+                Assertions.assertEquals(200, logoutResponse.statusCode());
+
+                testContext.completeNow();
+            })));
     }
 
     @Test
-    void testExplicitLogoutAndCloseAllWithCloseAllQueryParam(Vertx vertx, VertxTestContext testContext)
+    void testMeWithoutTokenIsUnauthorized(VertxTestContext testContext)
     {
-        String uniqueUser = "closeall_" + System.currentTimeMillis();
-        String password = "SecurePassword@123";
-
-        JsonObject regPayload = new JsonObject()
-            .put("username", uniqueUser)
-            .put("password", password);
-
-        // 1. Register & Login
-        client.post("/api/v1/auth/register")
-            .sendJsonObject(regPayload)
-            .compose(regResp ->
+        client.get("/api/v1/auth/me")
+            .send()
+            .onComplete(testContext.succeeding(response -> testContext.verify(() ->
             {
-                Assertions.assertEquals(201, regResp.statusCode());
-                return client.post("/api/v1/auth/login").sendJsonObject(regPayload);
-            })
-            .compose(loginResp ->
-            {
-                Assertions.assertEquals(200, loginResp.statusCode());
-                String token = loginResp.bodyAsJsonObject().getString("token");
-                String refreshToken = loginResp.bodyAsJsonObject().getString("refreshToken");
+                Assertions.assertEquals(401, response.statusCode());
 
-                // 2. Call POST /api/auth/logout?closeAll=true
-                return client.post("/api/auth/logout?closeAll=true")
-                    .putHeader("Authorization", "Bearer " + token)
-                    .sendJsonObject(new JsonObject().put("refreshToken", refreshToken))
-                    .compose(logoutResp ->
-                    {
-                        testContext.verify(() ->
-                        {
-                            Assertions.assertEquals(200, logoutResp.statusCode());
-                            String msg = logoutResp.bodyAsJsonObject().getString("message");
-                            Assertions.assertTrue(msg.contains("closed all ongoing sessions"));
-                        });
-
-                        // 3. Verify refresh token is revoked after logout (returns 401)
-                        return client.post("/api/auth/refresh")
-                            .sendJsonObject(new JsonObject().put("refreshToken", refreshToken));
-                    });
-            })
-            .onComplete(testContext.succeeding(refreshResp ->
-            {
-                testContext.verify(() ->
-                {
-                    Assertions.assertEquals(401, refreshResp.statusCode());
-                    testContext.completeNow();
-                });
-            }));
+                testContext.completeNow();
+            })));
     }
 }

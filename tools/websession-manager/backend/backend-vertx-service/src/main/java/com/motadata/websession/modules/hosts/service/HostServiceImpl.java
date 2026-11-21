@@ -1,204 +1,149 @@
 package com.motadata.websession.modules.hosts.service;
 
+import com.motadata.websession.common.Constants;
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.common.error.ErrorCodes;
+import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.common.validator.PayloadValidator;
 import com.motadata.websession.modules.credentials.service.CredentialService;
 import com.motadata.websession.modules.hosts.repository.HostRepository;
 import io.vertx.core.Future;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 public class HostServiceImpl implements HostService
 {
+
+    private static final String PORT_MESSAGE = "Port must be between 1 and 65535";
 
     private final HostRepository hostRepository;
 
     private final CredentialService credentialService;
 
-    public HostServiceImpl(
-        HostRepository hostRepository,
-        CredentialService credentialService)
+    public HostServiceImpl(HostRepository hostRepository, CredentialService credentialService)
     {
         this.hostRepository = hostRepository;
 
         this.credentialService = credentialService;
     }
 
-     @Override
-     public Future<JsonObject> create(String userId, JsonObject payload)
-     {
-
-       return PayloadValidator.of(payload)
-
-         .requireNonEmpty("name","Host name is required")
-
-         .requireNonEmpty("address", "Address is required")
-
-         .requireNonEmpty("username","Username is required")
-
-         .requirePort("port",22,"Port must be between 1 and 65535")
-
-         .validate()
-
-         .compose(v->resolveCredentialId(userId,payload.getString("name"),payload))
-
-         .compose(credentialId->
-         {
-           String hostId = UUID.randomUUID().toString();
-
-           Instant now = Instant.now();
-
-           JsonObject hostRecord = new JsonObject()
-             .put("id", hostId)
-             .put("user.id", userId)
-             .put("name", payload.getString("name").trim())
-             .put("address", payload.getString("address").trim())
-             .put("port", payload.getInteger("port", 22))
-             .put("credential.id", credentialId)
-             .put("color", payload.getString("color"))
-             .put("tags", payload.getString("tags"))
-             .put("favorite", payload.getBoolean("favorite", false))
-             .put("postConnectScript", payload.getString("postConnectScript"))
-             .put("loggingEnabled", payload.getBoolean("loggingEnabled", false))
-             .put("agentId", payload.getString("agentId"))
-             .put("created.at", now.toString())
-             .put("updated.at", now.toString());
-
-           return hostRepository.create(hostRecord);
-
-         });
-
-     }
-
-
+    /**
+     * The host can be linked to a credential in two ways:
+     * "credential.id" of an existing credential, or "username" + "password" to create a new one inline.
+     */
     @Override
-    public Future<Optional<JsonObject>> findById(String id, String userId)
+    public Future<JsonObject> create(String userId, JsonObject payload)
     {
-        return hostRepository.findById(id, userId);
+        return PayloadValidator.of(payload)
+            .requireNonEmpty(Constants.NAME, "Host name is required")
+            .requireNonEmpty(Constants.ADDRESS, "Address is required")
+            .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+            .validate()
+            .compose(valid -> resolveCredentialId(userId, payload))
+            .compose(credentialId -> hostRepository.create(userId, toHostRecord(payload, credentialId)));
     }
 
     @Override
-    public Future<List<JsonObject>> list(String userId)
+    public Future<JsonObject> get(String userId, String id)
+    {
+        return hostRepository.findById(userId, id).compose(this::orNotFound);
+    }
+
+    @Override
+    public Future<JsonArray> list(String userId)
     {
         return hostRepository.listByUserId(userId);
     }
 
     @Override
-    public Future<Optional<JsonObject>> update(String id, String userId, JsonObject payload)
+    public Future<JsonObject> update(String userId, String id, JsonObject payload)
     {
-        if (payload == null)
-        {
-            return Future.failedFuture(
-                new ApiException(400, ErrorCodes.INVALID_REQUEST.getCode(), "Payload cannot be null")
-            );
-        }
-
-        return hostRepository.findById(id, userId)
-
-            .compose(existingOpt ->
-            {
-                if (existingOpt.isEmpty())
-                {
-                    return Future.succeededFuture(Optional.empty());
-                }
-
-                String credentialId = payload.getString("credential.id");
-
-                if (credentialId == null)
-                {
-                    credentialId = payload.getString("credentialId");
-                }
-
-                if (credentialId == null)
-                {
-                    credentialId = existingOpt.get().getString("credential.id");
-                }
-
-                JsonObject updateRecord = new JsonObject()
-
-                    .put("name", payload.getString("name"))
-
-                    .put("address", payload.getString("address"))
-
-                    .put("port", payload.getInteger("port"))
-
-                    .put("credential.id", credentialId)
-
-                    .put("color", payload.getString("color"))
-
-                    .put("tags", payload.getString("tags"))
-
-                    .put("favorite", payload.getBoolean("favorite"))
-
-                    .put("postConnectScript", payload.getString("postConnectScript"))
-
-                    .put("loggingEnabled", payload.getBoolean("loggingEnabled"));
-
-                return hostRepository.update(id, userId, updateRecord);
-            });
+        return PayloadValidator.of(payload)
+            .nonEmptyIfPresent(Constants.NAME, "Host name cannot be empty")
+            .nonEmptyIfPresent(Constants.ADDRESS, "Address cannot be empty")
+            .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+            .validate()
+            .compose(valid -> verifyCredential(userId, JsonUtil.trimmed(payload, Constants.CREDENTIAL_ID)))
+            .compose(credentialId -> hostRepository.update(userId, id, toHostRecord(payload, credentialId)))
+            .compose(this::orNotFound);
     }
 
     @Override
-    public Future<Boolean> delete(String id, String userId)
+    public Future<Void> delete(String userId, String id)
     {
-        return hostRepository.deleteById(id, userId);
+        return hostRepository.delete(userId, id)
+            .compose(deleted -> deleted ? Future.<Void>succeededFuture() : Future.failedFuture(notFound()));
     }
 
-    private Future<String> resolveCredentialId(String userId, String hostName, JsonObject payload)
+    private Future<String> resolveCredentialId(String userId, JsonObject payload)
     {
-        String rawCredId = payload.getString("credential.id");
+        String credentialId = JsonUtil.trimmed(payload, Constants.CREDENTIAL_ID);
 
-        if (rawCredId == null)
+        if (credentialId != null)
         {
-            rawCredId = payload.getString("credentialId");
+            return verifyCredential(userId, credentialId);
         }
 
-        String existingCredId = (rawCredId != null) ? rawCredId.trim() : null;
+        String username = JsonUtil.trimmed(payload, Constants.USERNAME);
 
-        if (existingCredId != null && !existingCredId.isEmpty())
+        String password = payload.getString(Constants.PASSWORD);
+
+        if (username == null && password == null)
         {
-            return credentialService.findById(existingCredId, userId)
-
-                .compose(credOpt ->
-                {
-                    if (credOpt.isEmpty())
-                    {
-                        return Future.failedFuture(
-                            new ApiException(404, "CREDENTIAL_NOT_FOUND", "Specified credential does not exist")
-                        );
-                    }
-
-                    return Future.succeededFuture(existingCredId);
-                });
+            return Future.succeededFuture();
         }
 
-
-        String username = payload.getString("username");
-
-        String password = payload.getString("password");
-
-        if (username != null && !username.trim().isEmpty() && password != null && !password.isEmpty())
+        if (username == null || password == null || password.isEmpty())
         {
-            JsonObject credPayload = new JsonObject()
-
-                .put("name", hostName + " Credential")
-
-                .put("username", username.trim())
-
-                .put("password", password)
-
-                .put("authType", payload.getString("authType", "password"));
-
-            return credentialService.create(userId, credPayload)
-
-                .map(createdCred -> createdCred.getString("id"));
+            return Future.failedFuture(new ApiException(400, ErrorCodes.INVALID_REQUEST, "Both username and password are required for an inline credential"));
         }
 
-        return Future.succeededFuture(null);
+        JsonObject credential = new JsonObject()
+            .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME) + " Credential")
+            .put(Constants.USERNAME, username)
+            .put(Constants.AUTH_TYPE, Constants.AUTH_TYPE_PASSWORD)
+            .put(Constants.SECRET, password);
+
+        return credentialService.create(userId, credential).map(created -> created.getString(Constants.ID));
+    }
+
+    /**
+     * Makes sure the credential exists and belongs to the user. A null id is passed through.
+     */
+    private Future<String> verifyCredential(String userId, String credentialId)
+    {
+        if (credentialId == null)
+        {
+            return Future.succeededFuture();
+        }
+
+        return credentialService.get(userId, credentialId).map(credential -> credentialId);
+    }
+
+    private JsonObject toHostRecord(JsonObject payload, String credentialId)
+    {
+        return new JsonObject()
+            .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
+            .put(Constants.ADDRESS, JsonUtil.trimmed(payload, Constants.ADDRESS))
+            .put(Constants.PORT, payload.getInteger(Constants.PORT))
+            .put(Constants.CREDENTIAL_ID, credentialId)
+            .put(Constants.COLOR, payload.getString(Constants.COLOR))
+            .put(Constants.TAGS, payload.getString(Constants.TAGS))
+            .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE))
+            .put(Constants.POST_CONNECT_SCRIPT, payload.getString(Constants.POST_CONNECT_SCRIPT))
+            .put(Constants.LOGGING_ENABLED, payload.getBoolean(Constants.LOGGING_ENABLED))
+            .put(Constants.AGENT_ID, payload.getString(Constants.AGENT_ID));
+    }
+
+    private Future<JsonObject> orNotFound(Optional<JsonObject> host)
+    {
+        return host.isPresent() ? Future.succeededFuture(host.get()) : Future.failedFuture(notFound());
+    }
+
+    private static ApiException notFound()
+    {
+        return new ApiException(404, ErrorCodes.HOST_NOT_FOUND, "Host not found");
     }
 }

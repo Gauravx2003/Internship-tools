@@ -11,9 +11,7 @@ public class HostRouter
 
     private final SessionAuthMiddleware sessionAuthMiddleware;
 
-    public HostRouter(
-        HostHandler hostHandler,
-        SessionAuthMiddleware sessionAuthMiddleware)
+    public HostRouter(HostHandler hostHandler, SessionAuthMiddleware sessionAuthMiddleware)
     {
         this.hostHandler = hostHandler;
 

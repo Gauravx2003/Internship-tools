@@ -1,8 +1,9 @@
 package com.motadata.websession.config;
 
+import com.motadata.websession.common.Constants;
 import io.github.cdimascio.dotenv.Dotenv;
 
-import java.io.File;
+import java.nio.file.Path;
 
 public class AppConfig
 {
@@ -21,8 +22,6 @@ public class AppConfig
 
     private final int accessTokenTtlMinutes;
 
-    private final int refreshTokenTtlDays;
-
     private final boolean cookieSecure;
 
     private final String encryptionKey;
@@ -39,144 +38,70 @@ public class AppConfig
         String dbUser,
         String dbPassword,
         int accessTokenTtlMinutes,
-        int refreshTokenTtlDays,
         boolean cookieSecure,
         String encryptionKey,
         int engineMaxSessionsPerProcess,
         String engineBinaryPath)
     {
         this.httpPort = httpPort;
+
         this.dbHost = dbHost;
+
         this.dbPort = dbPort;
+
         this.dbName = dbName;
+
         this.dbUser = dbUser;
+
         this.dbPassword = dbPassword;
+
         this.accessTokenTtlMinutes = accessTokenTtlMinutes;
-        this.refreshTokenTtlDays = refreshTokenTtlDays;
+
         this.cookieSecure = cookieSecure;
+
         this.encryptionKey = encryptionKey;
-        this.engineMaxSessionsPerProcess = engineMaxSessionsPerProcess > 0 ? engineMaxSessionsPerProcess : 5;
-        this.engineBinaryPath = resolveEngineBinary(engineBinaryPath);
-    }
 
-    public AppConfig(
-        int httpPort,
-        String dbHost,
-        int dbPort,
-        String dbName,
-        String dbUser,
-        String dbPassword,
-        int accessTokenTtlMinutes,
-        int refreshTokenTtlDays,
-        boolean cookieSecure,
-        String encryptionKey)
-    {
-        this(
-            httpPort,
-            dbHost,
-            dbPort,
-            dbName,
-            dbUser,
-            dbPassword,
-            accessTokenTtlMinutes,
-            refreshTokenTtlDays,
-            cookieSecure,
-            encryptionKey,
-            5,
-            null
-        );
-    }
+        this.engineMaxSessionsPerProcess = engineMaxSessionsPerProcess;
 
-    public AppConfig(
-        int httpPort,
-        String dbHost,
-        int dbPort,
-        String dbName,
-        String dbUser,
-        String dbPassword,
-        int tokenTtlMinutes,
-        boolean cookieSecure,
-        String encryptionKey)
-    {
-        this(
-            httpPort,
-            dbHost,
-            dbPort,
-            dbName,
-            dbUser,
-            dbPassword,
-            tokenTtlMinutes,
-            7,
-            cookieSecure,
-            encryptionKey,
-            5,
-            null
-        );
-    }
-
-    private static String resolveEngineBinary(String configuredPath)
-    {
-        if (configuredPath != null && !configuredPath.trim().isEmpty())
-        {
-            File f = new File(configuredPath.trim());
-            if (f.exists())
-            {
-                return f.getAbsolutePath();
-            }
-        }
-        String[] candidates = {
-            "/home/gaurav-daware/Documents/Internship-tools/tools/websession-manager/backend/session-engine/bin/session-engine",
-            "../session-engine/bin/session-engine",
-            "../../session-engine/bin/session-engine",
-            "backend/session-engine/bin/session-engine"
-        };
-        for (String candidate : candidates)
-        {
-            File f = new File(candidate);
-            if (f.exists() && f.canExecute())
-            {
-                return f.getAbsolutePath();
-            }
-        }
-        return configuredPath != null && !configuredPath.trim().isEmpty() ? configuredPath : candidates[0];
+        this.engineBinaryPath = engineBinaryPath;
     }
 
     public static AppConfig load()
     {
-        Dotenv dotenv = Dotenv.configure()
-            .ignoreIfMissing()
-            .load();
+        Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
 
-        int httpPort = Integer.parseInt(dotenv.get("HTTP_PORT", "8888"));
-        String dbHost = dotenv.get("DB_HOST", "localhost");
-        int dbPort = Integer.parseInt(dotenv.get("DB_PORT", "5432"));
-        String dbName = dotenv.get("DB_NAME", "websession_db");
-        String dbUser = dotenv.get("DB_USER", "websession_app");
-        String dbPassword = dotenv.get("DB_PASSWORD", "");
+        String encryptionKey = dotenv.get(Constants.ENV_ENCRYPTION_KEY);
 
-        String fallbackTtl = dotenv.get("ACCESS_TOKEN_TTL_MINUTES", dotenv.get("SESSION_TIMEOUT_MINUTES", "15"));
-        int accessTokenTtlMinutes = Integer.parseInt(fallbackTtl);
-        int refreshTokenTtlDays = Integer.parseInt(dotenv.get("REFRESH_TOKEN_TTL_DAYS", "7"));
-        boolean cookieSecure = Boolean.parseBoolean(dotenv.get("COOKIE_SECURE", "false"));
-        String encryptionKey = dotenv.get("ENCRYPTION_KEY", "websession-default-master-key-32b!");
+        if (encryptionKey == null || encryptionKey.isBlank())
+        {
+            throw new IllegalStateException(Constants.ENV_ENCRYPTION_KEY + " must be set");
+        }
 
-        int engineMaxSessionsPerProcess = Integer.parseInt(dotenv.get("ENGINE_MAX_SESSIONS_PER_PROC", "5"));
-        String engineBinaryPath = dotenv.get("ENGINE_BINARY_PATH", null);
+        String engineBinaryPath = Path.of(dotenv.get(Constants.ENV_ENGINE_BINARY_PATH, Constants.DEFAULT_ENGINE_BINARY_PATH))
+            .toAbsolutePath()
+            .normalize()
+            .toString();
 
         return new AppConfig(
-            httpPort,
-            dbHost,
-            dbPort,
-            dbName,
-            dbUser,
-            dbPassword,
-            accessTokenTtlMinutes,
-            refreshTokenTtlDays,
-            cookieSecure,
+            getInt(dotenv, Constants.ENV_HTTP_PORT, Constants.DEFAULT_HTTP_PORT),
+            dotenv.get(Constants.ENV_DB_HOST, Constants.DEFAULT_DB_HOST),
+            getInt(dotenv, Constants.ENV_DB_PORT, Constants.DEFAULT_DB_PORT),
+            dotenv.get(Constants.ENV_DB_NAME, Constants.DEFAULT_DB_NAME),
+            dotenv.get(Constants.ENV_DB_USER, Constants.DEFAULT_DB_USER),
+            dotenv.get(Constants.ENV_DB_PASSWORD, ""),
+            getInt(dotenv, Constants.ENV_SESSION_TIMEOUT_MINUTES, Constants.DEFAULT_SESSION_TIMEOUT_MINUTES),
+            Boolean.parseBoolean(dotenv.get(Constants.ENV_COOKIE_SECURE, "false")),
             encryptionKey,
-            engineMaxSessionsPerProcess,
+            getInt(dotenv, Constants.ENV_ENGINE_MAX_SESSIONS_PER_PROC, Constants.DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC),
             engineBinaryPath
         );
+    }
+
+    private static int getInt(Dotenv dotenv, String key, int defaultValue)
+    {
+        String value = dotenv.get(key);
+
+        return value == null || value.isBlank() ? defaultValue : Integer.parseInt(value.trim());
     }
 
     public int getHttpPort()
@@ -210,21 +135,6 @@ public class AppConfig
     }
 
     public int getAccessTokenTtlMinutes()
-    {
-        return accessTokenTtlMinutes;
-    }
-
-    public int getRefreshTokenTtlDays()
-    {
-        return refreshTokenTtlDays;
-    }
-
-    public int getTokenTtlMinutes()
-    {
-        return accessTokenTtlMinutes;
-    }
-
-    public int getSessionTimeoutMinutes()
     {
         return accessTokenTtlMinutes;
     }

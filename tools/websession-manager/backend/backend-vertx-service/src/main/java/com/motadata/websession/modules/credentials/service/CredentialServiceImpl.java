@@ -1,157 +1,114 @@
 package com.motadata.websession.modules.credentials.service;
 
+import com.motadata.websession.common.Constants;
 import com.motadata.websession.common.error.ApiException;
+import com.motadata.websession.common.error.ErrorCodes;
+import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.common.validator.PayloadValidator;
 import com.motadata.websession.config.AppConfig;
-import com.motadata.websession.modules.crypto.AesGcmEncryption;
 import com.motadata.websession.modules.credentials.repository.CredentialRepository;
+import com.motadata.websession.modules.crypto.AesGcmEncryption;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 public class CredentialServiceImpl implements CredentialService
 {
+
+    private static final String AUTH_TYPE_MESSAGE = "Auth type must be one of " + Constants.AUTH_TYPES;
 
     private final Vertx vertx;
 
     private final CredentialRepository credentialRepository;
 
-    private final AppConfig config;
+    private final String encryptionKey;
 
-    public CredentialServiceImpl(
-        Vertx vertx,
-        CredentialRepository credentialRepository,
-        AppConfig config)
+    public CredentialServiceImpl(Vertx vertx, CredentialRepository credentialRepository, AppConfig config)
     {
         this.vertx = vertx;
 
         this.credentialRepository = credentialRepository;
 
-        this.config = config;
-    }
-
-  @Override
-  public Future<JsonObject> create(String userId, JsonObject payload)
-  {
-    return PayloadValidator.of(payload)
-
-      .requireNonEmpty("name", "Credential name is required")
-
-      .requireNonEmpty("username", "Username is required")
-
-      .requireAnyNonEmpty(List.of("password", "secret"), "Password or secret is required")
-
-      .validate()
-
-      .compose(v -> {
-
-        String secret = Optional.ofNullable(payload.getString("password"))
-
-          .filter(s -> !s.trim().isEmpty())
-
-          .orElseGet(() -> payload.getString("secret"));
-
-        return vertx.executeBlocking(() -> AesGcmEncryption.encrypt(secret, config.getEncryptionKey()));
-
-      })
-      .compose(encryptedSecret -> {
-
-        String id = UUID.randomUUID().toString();
-
-        Instant now = Instant.now();
-
-        JsonObject credRecord = new JsonObject()
-          .put("id", id)
-          .put("user.id", userId)
-          .put("name", payload.getString("name").trim())
-          .put("username", payload.getString("username").trim())
-          .put("authType", payload.getString("authType", "password"))
-          .put("encryptedSecret", encryptedSecret)
-          .put("created.at", now.toString())
-          .put("updated.at", now.toString());
-
-        return credentialRepository.create(credRecord);
-
-      })
-
-      .map(this::sanitizeForClient);
-  }
-
-    @Override
-    public Future<Optional<JsonObject>> findById(String id, String userId)
-    {
-        return credentialRepository.findById(id, userId)
-
-            .map(opt -> opt.map(this::sanitizeForClient));
+        this.encryptionKey = config.getEncryptionKey();
     }
 
     @Override
-    public Future<List<JsonObject>> list(String userId)
+    public Future<JsonObject> create(String userId, JsonObject payload)
     {
-        return credentialRepository.listByUserId(userId)
-
-            .map(list ->
-            {
-                List<JsonObject> sanitized = new ArrayList<>();
-
-                for (JsonObject cred : list)
-                {
-                    sanitized.add(sanitizeForClient(cred));
-                }
-
-                return sanitized;
-            });
+        return PayloadValidator.of(payload)
+            .requireNonEmpty(Constants.NAME, "Credential name is required")
+            .requireNonEmpty(Constants.USERNAME, "Username is required")
+            .requireNonEmpty(Constants.SECRET, "Secret is required")
+            .oneOfIfPresent(Constants.AUTH_TYPE, Constants.AUTH_TYPES, AUTH_TYPE_MESSAGE)
+            .validate()
+            .compose(valid -> encrypt(payload.getString(Constants.SECRET)))
+            .compose(encryptedSecret -> credentialRepository.create(userId, new JsonObject()
+                .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
+                .put(Constants.USERNAME, JsonUtil.trimmed(payload, Constants.USERNAME))
+                .put(Constants.AUTH_TYPE, payload.getString(Constants.AUTH_TYPE, Constants.AUTH_TYPE_PASSWORD))
+                .put(Constants.ENCRYPTED_SECRET, encryptedSecret)));
     }
 
     @Override
-    public Future<Boolean> delete(String id, String userId)
+    public Future<JsonObject> get(String userId, String id)
     {
-        return credentialRepository.deleteById(id, userId);
+        return credentialRepository.findById(userId, id).compose(this::orNotFound);
     }
 
     @Override
-    public Future<Optional<String>> decryptSecret(String id, String userId)
+    public Future<JsonArray> list(String userId)
     {
-        return credentialRepository.findById(id, userId)
-
-            .compose(opt ->
-            {
-                if (opt.isEmpty())
-                {
-                    return Future.succeededFuture(Optional.empty());
-                }
-
-                String encryptedSecret = opt.get().getString("encryptedSecret");
-
-                return vertx.executeBlocking(() ->
-                {
-                    String decrypted = AesGcmEncryption.decrypt(encryptedSecret, config.getEncryptionKey());
-
-                    return Optional.of(decrypted);
-                });
-            });
+        return credentialRepository.listByUserId(userId);
     }
 
-    private JsonObject sanitizeForClient(JsonObject cred)
+    @Override
+    public Future<JsonObject> update(String userId, String id, JsonObject payload)
     {
-        return new JsonObject()
+        return PayloadValidator.of(payload)
+            .nonEmptyIfPresent(Constants.NAME, "Credential name cannot be empty")
+            .nonEmptyIfPresent(Constants.USERNAME, "Username cannot be empty")
+            .nonEmptyIfPresent(Constants.SECRET, "Secret cannot be empty")
+            .oneOfIfPresent(Constants.AUTH_TYPE, Constants.AUTH_TYPES, AUTH_TYPE_MESSAGE)
+            .validate()
+            .compose(valid -> payload.containsKey(Constants.SECRET) ? encrypt(payload.getString(Constants.SECRET)) : Future.<String>succeededFuture())
+            .compose(encryptedSecret -> credentialRepository.update(userId, id, new JsonObject()
+                .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
+                .put(Constants.USERNAME, JsonUtil.trimmed(payload, Constants.USERNAME))
+                .put(Constants.AUTH_TYPE, payload.getString(Constants.AUTH_TYPE))
+                .put(Constants.ENCRYPTED_SECRET, encryptedSecret)))
+            .compose(this::orNotFound);
+    }
 
-            .put("id", cred.getString("id"))
+    @Override
+    public Future<Void> delete(String userId, String id)
+    {
+        return credentialRepository.delete(userId, id)
+            .compose(deleted -> deleted ? Future.<Void>succeededFuture() : Future.failedFuture(notFound()));
+    }
 
-            .put("name", cred.getString("name"))
+    @Override
+    public Future<String> decryptSecret(String userId, String id)
+    {
+        return credentialRepository.findEncryptedSecret(userId, id)
+            .compose(secret -> secret.isPresent() ? Future.succeededFuture(secret.get()) : Future.failedFuture(notFound()))
+            .compose(encryptedSecret -> vertx.executeBlocking(() -> AesGcmEncryption.decrypt(encryptedSecret, encryptionKey), false));
+    }
 
-            .put("username", cred.getString("username"))
+    private Future<String> encrypt(String secret)
+    {
+        return vertx.executeBlocking(() -> AesGcmEncryption.encrypt(secret, encryptionKey), false);
+    }
 
-            .put("authType", cred.getString("authType"))
+    private Future<JsonObject> orNotFound(Optional<JsonObject> credential)
+    {
+        return credential.isPresent() ? Future.succeededFuture(credential.get()) : Future.failedFuture(notFound());
+    }
 
-            .put("created.at", cred.getString("created.at"))
-
-            .put("updated.at", cred.getString("updated.at"));
+    private static ApiException notFound()
+    {
+        return new ApiException(404, ErrorCodes.CREDENTIAL_NOT_FOUND, "Credential not found");
     }
 }

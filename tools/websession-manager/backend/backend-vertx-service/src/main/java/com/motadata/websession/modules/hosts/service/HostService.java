@@ -1,21 +1,23 @@
 package com.motadata.websession.modules.hosts.service;
 
 import io.vertx.core.Future;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
-import java.util.List;
-import java.util.Optional;
-
+/**
+ * Methods that look up a single host fail with 404 HOST_NOT_FOUND when it does not exist
+ * or belongs to another user.
+ */
 public interface HostService
 {
 
     Future<JsonObject> create(String userId, JsonObject payload);
 
-    Future<Optional<JsonObject>> findById(String id, String userId);
+    Future<JsonObject> get(String userId, String id);
 
-    Future<List<JsonObject>> list(String userId);
+    Future<JsonArray> list(String userId);
 
-    Future<Optional<JsonObject>> update(String id, String userId, JsonObject payload);
+    Future<JsonObject> update(String userId, String id, JsonObject payload);
 
-    Future<Boolean> delete(String id, String userId);
+    Future<Void> delete(String userId, String id);
 }

@@ -1,0 +1,137 @@
+package com.motadata.websession.common;
+
+import java.util.Set;
+
+public final class Constants
+{
+
+    private Constants()
+    {
+    }
+
+    // ---------------- Environment keys ----------------
+
+    public static final String ENV_HTTP_PORT = "HTTP_PORT";
+
+    public static final String ENV_DB_HOST = "DB_HOST";
+
+    public static final String ENV_DB_PORT = "DB_PORT";
+
+    public static final String ENV_DB_NAME = "DB_NAME";
+
+    public static final String ENV_DB_USER = "DB_USER";
+
+    public static final String ENV_DB_PASSWORD = "DB_PASSWORD";
+
+    public static final String ENV_SESSION_TIMEOUT_MINUTES = "SESSION_TIMEOUT_MINUTES";
+
+    public static final String ENV_COOKIE_SECURE = "COOKIE_SECURE";
+
+    public static final String ENV_ENCRYPTION_KEY = "ENCRYPTION_KEY";
+
+    public static final String ENV_ENGINE_MAX_SESSIONS_PER_PROC = "ENGINE_MAX_SESSIONS_PER_PROC";
+
+    public static final String ENV_ENGINE_BINARY_PATH = "ENGINE_BINARY_PATH";
+
+    // ---------------- Defaults ----------------
+
+    public static final int DEFAULT_HTTP_PORT = 8888;
+
+    public static final String DEFAULT_DB_HOST = "localhost";
+
+    public static final int DEFAULT_DB_PORT = 5432;
+
+    public static final String DEFAULT_DB_NAME = "websession_db";
+
+    public static final String DEFAULT_DB_USER = "websession_app";
+
+    public static final int DEFAULT_SESSION_TIMEOUT_MINUTES = 15;
+
+    public static final int DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC = 5;
+
+    public static final String DEFAULT_ENGINE_BINARY_PATH = "../session-engine/bin/session-engine";
+
+    public static final int DEFAULT_SSH_PORT = 22;
+
+    public static final int MIN_PASSWORD_LENGTH = 8;
+
+    // ---------------- HTTP ----------------
+
+    public static final String CONTENT_TYPE_JSON = "application/json";
+
+    public static final String AUTH_COOKIE_NAME = "WEBSESSION_ID";
+
+    public static final String BEARER_PREFIX = "Bearer ";
+
+    public static final String PATH_PARAM_ID = "id";
+
+    // ---------------- Routing context keys ----------------
+
+    public static final String CTX_USER = "user";
+
+    public static final String CTX_USER_ID = "user.id";
+
+    // ---------------- JWT ----------------
+
+    public static final String JWT_ALGORITHM = "HS256";
+
+    public static final String CLAIM_SUBJECT = "sub";
+
+    // ---------------- Common JSON keys ----------------
+
+    public static final String ID = "id";
+
+    public static final String USER = "user";
+
+    public static final String USERNAME = "username";
+
+    public static final String PASSWORD = "password";
+
+    public static final String PASSWORD_HASH = "password.hash";
+
+    public static final String NAME = "name";
+
+    public static final String MESSAGE = "message";
+
+    public static final String ACCESS_TOKEN = "access.token";
+
+    public static final String CREATED_AT = "created.at";
+
+    public static final String UPDATED_AT = "updated.at";
+
+    // ---------------- Credential JSON keys ----------------
+
+    public static final String SECRET = "secret";
+
+    public static final String ENCRYPTED_SECRET = "encrypted.secret";
+
+    public static final String AUTH_TYPE = "auth.type";
+
+    public static final String AUTH_TYPE_PASSWORD = "password";
+
+    public static final String AUTH_TYPE_KEY = "key";
+
+    public static final Set<String> AUTH_TYPES = Set.of(AUTH_TYPE_PASSWORD, AUTH_TYPE_KEY);
+
+    // ---------------- Host JSON keys ----------------
+
+    public static final String ADDRESS = "address";
+
+    public static final String PORT = "port";
+
+    public static final String CREDENTIAL = "credential";
+
+    public static final String CREDENTIAL_ID = "credential.id";
+
+    public static final String COLOR = "color";
+
+    public static final String TAGS = "tags";
+
+    public static final String FAVORITE = "favorite";
+
+    public static final String POST_CONNECT_SCRIPT = "post.connect.script";
+
+    public static final String LOGGING_ENABLED = "logging.enabled";
+
+    public static final String AGENT_ID = "agent.id";
+}

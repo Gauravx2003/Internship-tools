@@ -11,9 +11,7 @@ public class CredentialRouter
 
     private final SessionAuthMiddleware sessionAuthMiddleware;
 
-    public CredentialRouter(
-        CredentialHandler credentialHandler,
-        SessionAuthMiddleware sessionAuthMiddleware)
+    public CredentialRouter(CredentialHandler credentialHandler, SessionAuthMiddleware sessionAuthMiddleware)
     {
         this.credentialHandler = credentialHandler;
 
@@ -31,6 +29,8 @@ public class CredentialRouter
         router.post("/").handler(credentialHandler::handleCreate);
 
         router.get("/:id").handler(credentialHandler::handleGet);
+
+        router.put("/:id").handler(credentialHandler::handleUpdate);
 
         router.delete("/:id").handler(credentialHandler::handleDelete);
 

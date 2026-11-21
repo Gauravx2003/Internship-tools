@@ -17,8 +17,6 @@ import com.motadata.websession.modules.hosts.repository.*;
 import com.motadata.websession.modules.hosts.service.*;
 import com.motadata.websession.modules.keys.handler.*;
 import com.motadata.websession.modules.keys.service.*;
-import com.motadata.websession.modules.terminal.registry.InMemoryTerminalSessionRegistry;
-import com.motadata.websession.modules.terminal.registry.TerminalSessionRegistry;
 import com.motadata.websession.persistence.DatabasePool;
 import io.vertx.core.Future;
 import io.vertx.core.VerticleBase;
@@ -70,15 +68,11 @@ public class MainVerticle extends VerticleBase {
   private Router createAppRouter(AppConfig config) {
     // Repositories
     UserRepository userRepository = new PgUserRepository(dbPool);
-    RefreshTokenRepository refreshTokenRepository = new PgRefreshTokenRepository(dbPool);
     CredentialRepository credentialRepository = new PgCredentialRepository(dbPool);
     HostRepository hostRepository = new PgHostRepository(dbPool);
 
-    // Registries
-    TerminalSessionRegistry terminalSessionRegistry = new TerminalSessionRegistry(vertx, config);
-
-    // Services (Short-lived access token + DB-backed refresh token with rotation)
-    AuthService authService = new AuthServiceImpl(vertx, userRepository, refreshTokenRepository, terminalSessionRegistry, config);
+    // Services (stateless JWT access tokens)
+    AuthService authService = new AuthServiceImpl(vertx, userRepository, config);
     CredentialService credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
     HostService hostService = new HostServiceImpl(hostRepository, credentialService);
     KeyService keyService = new KeyServiceImpl(vertx, credentialService);
@@ -93,7 +87,7 @@ public class MainVerticle extends VerticleBase {
     KeyHandler keyHandler = new KeyHandler(keyService);
 
     // Routers
-    AuthRouter authRouter = new AuthRouter(authHandler);
+    AuthRouter authRouter = new AuthRouter(authHandler, sessionAuthMiddleware);
     CredentialRouter credentialRouter = new CredentialRouter(credentialHandler, sessionAuthMiddleware);
     HostRouter hostRouter = new HostRouter(hostHandler, sessionAuthMiddleware);
     KeyRouter keyRouter = new KeyRouter(keyHandler, sessionAuthMiddleware);

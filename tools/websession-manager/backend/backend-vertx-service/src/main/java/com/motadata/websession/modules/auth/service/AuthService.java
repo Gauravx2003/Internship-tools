@@ -1,27 +1,23 @@
 package com.motadata.websession.modules.auth.service;
 
-import com.motadata.websession.modules.terminal.registry.TerminalSessionRegistry;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 
 public interface AuthService
 {
 
-    Future<JsonObject> login(String username, String password);
+    /**
+     * Registers a user from { username, password } and returns the public user.
+     */
+    Future<JsonObject> register(JsonObject payload);
 
-    Future<JsonObject> refreshToken(String refreshToken);
+    /**
+     * Verifies { username, password } and returns { user, access.token }.
+     */
+    Future<JsonObject> login(JsonObject payload);
 
-    Future<Void> logout(String sessionId);
-
-    Future<Void> logout(String accessToken, String refreshToken);
-
-    Future<Void> logoutAndCloseSessions(String sessionId);
-
-    Future<Void> logoutAndCloseSessions(String accessToken, String refreshToken);
-
-    Future<JsonObject> authenticateSession(String sessionId);
-
-    Future<JsonObject> register(String username, String password);
-
-    TerminalSessionRegistry getTerminalSessionRegistry();
+    /**
+     * Verifies the access token (signature and expiry) and returns the user it belongs to.
+     */
+    Future<JsonObject> authenticate(String accessToken);
 }

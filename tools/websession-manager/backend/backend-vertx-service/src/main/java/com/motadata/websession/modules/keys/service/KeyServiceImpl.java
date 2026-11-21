@@ -1,5 +1,6 @@
 package com.motadata.websession.modules.keys.service;
 
+import com.motadata.websession.common.Constants;
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.modules.credentials.service.CredentialService;
 import com.motadata.websession.modules.keys.util.SshKeyGenerator;
@@ -69,13 +70,13 @@ public class KeyServiceImpl implements KeyService
 
                 JsonObject credPayload = new JsonObject()
 
-                    .put("name", finalName)
+                    .put(Constants.NAME, finalName)
 
-                    .put("username", username)
+                    .put(Constants.USERNAME, username)
 
-                    .put("authType", "key")
+                    .put(Constants.AUTH_TYPE, Constants.AUTH_TYPE_KEY)
 
-                    .put("password", privateKeyPem);
+                    .put(Constants.SECRET, privateKeyPem);
 
                 return credentialService.create(userId, credPayload)
 
@@ -83,7 +84,7 @@ public class KeyServiceImpl implements KeyService
                     {
                         return new JsonObject()
 
-                            .put("credential.id", savedCred.getString("id"))
+                            .put(Constants.CREDENTIAL_ID, savedCred.getString(Constants.ID))
 
                             .put("name", finalName)
 
