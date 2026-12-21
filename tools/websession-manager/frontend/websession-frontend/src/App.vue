@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { Terminal } from 'xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import 'xterm/css/xterm.css'
@@ -8,110 +8,64 @@ import 'xterm/css/xterm.css'
 const host = ref('127.0.0.1')
 const port = ref(2222)
 const username = ref('alice')
-const authType = ref('password')
 const password = ref('benchpass')
-const privateKey = ref('')
-
-// WebSocket state
-const wsStatus = ref('Connecting...')
-const wsStatusClass = ref('badge-connecting')
-let ws = null
 
 // Session Tabs & Terminals
+// sessions: { [sessionId]: { id, state: 'new'|'connecting'|'connected'|'closed', ws, term, fitAddon } }
 const sessions = reactive({})
 const activeSessionId = ref(null)
 let sessionCounter = 0
 const termContainers = ref({})
 
-// Live Process Pool monitor
-const poolData = ref({ totalActiveSessions: 0, totalProcesses: 0, processes: [] })
-let pollInterval = null
+// Computed active session
+const activeSession = computed(() => {
+  return activeSessionId.value ? sessions[activeSessionId.value] : null
+})
 
-function getWsUrl() {
+// WebSocket status badge for active session
+const activeWsStatus = computed(() => {
+  const sess = activeSession.value
+  if (!sess) return 'No Session'
+  if (sess.state === 'connected') return 'Connected'
+  if (sess.state === 'connecting') return 'Connecting...'
+  if (sess.state === 'closed') return 'Closed'
+  return 'Ready'
+})
+
+const activeWsStatusClass = computed(() => {
+  const sess = activeSession.value
+  if (!sess) return 'badge-disconnected'
+  if (sess.state === 'connected') return 'badge-connected'
+  if (sess.state === 'connecting') return 'badge-connecting'
+  return 'badge-disconnected'
+})
+
+// Helper: UTF-8 string to Base64
+function toBase64(str) {
+  const bytes = new TextEncoder().encode(str)
+  let binary = ''
+  const len = bytes.byteLength
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return window.btoa(binary)
+}
+
+// Helper: Base64 to UTF-8 string
+function fromBase64(b64) {
+  const binary = window.atob(b64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new TextDecoder().decode(bytes)
+}
+
+function getSessionWsUrl(sessionId) {
   const loc = window.location
   const protocol = loc.protocol === 'https:' ? 'wss:' : 'ws:'
-  // When running via Vite dev server, proxy handles /ws
-  return `${protocol}//${loc.host}/ws/test-engine`
-}
-
-function initWebSocket() {
-  wsStatus.value = 'Connecting...'
-  wsStatusClass.value = 'badge-connecting'
-
-  try {
-    ws = new WebSocket(getWsUrl())
-
-    ws.onopen = () => {
-      wsStatus.value = 'Connected'
-      wsStatusClass.value = 'badge-connected'
-      console.log('[WS] Connected to Vert.x Backend Engine')
-      fetchEngineStatus()
-    }
-
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data)
-        const sessId = msg.sessionId || msg['session.id']
-        handleEngineMessage(sessId, msg)
-      } catch (err) {
-        console.error('[WS] Parse error:', err, event.data)
-      }
-    }
-
-    ws.onclose = () => {
-      wsStatus.value = 'Disconnected'
-      wsStatusClass.value = 'badge-disconnected'
-      console.warn('[WS] Closed. Reconnecting in 3s...')
-      setTimeout(initWebSocket, 3000)
-    }
-
-    ws.onerror = (err) => {
-      console.error('[WS] Error:', err)
-    }
-  } catch (e) {
-    wsStatus.value = 'Error'
-    wsStatusClass.value = 'badge-disconnected'
-  }
-}
-
-function handleEngineMessage(sessId, msg) {
-  const sess = sessions[sessId]
-  if (!sess || !sess.term) return
-
-  if (msg.type === 'output') {
-    const data = msg.payload?.data || ''
-    sess.term.write(data)
-
-    // Backpressure flow-control ACK
-    if (data.length > 0 && ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
-        type: 'ack',
-        sessionId: sessId,
-        payload: { bytes: data.length },
-      }))
-    }
-  } else if (msg.type === 'state') {
-    sess.state = msg.payload?.state || 'unknown'
-    sess.term.writeln(`\r\n\x1b[32m[ENGINE] State: ${sess.state} - ${msg.payload?.message || ''}\x1b[0m\r\n`)
-    fetchEngineStatus()
-  } else if (msg.type === 'error') {
-    sess.term.writeln(`\r\n\x1b[31m[ERROR] ${msg.payload?.code || 'ERROR'}: ${msg.payload?.message || ''}\x1b[0m\r\n`)
-  } else if (msg.type === 'closed') {
-    sess.state = 'closed'
-    sess.term.writeln(`\r\n\x1b[33m[SESSION CLOSED] Reason: ${msg.payload?.reason || 'closed'} (Exit: ${msg.payload?.exitStatus ?? -1})\x1b[0m\r\n`)
-    fetchEngineStatus()
-  }
-}
-
-async function fetchEngineStatus() {
-  try {
-    const res = await fetch('/engine/status')
-    if (res.ok) {
-      poolData.value = await res.json()
-    }
-  } catch (err) {
-    // ignore polling error
-  }
+  // When running via Vite dev server, proxy handles /ws to http://localhost:8888
+  return `${protocol}//${loc.host}/ws/terminal/${encodeURIComponent(sessionId)}`
 }
 
 function createNewSession() {
@@ -121,6 +75,7 @@ function createNewSession() {
   sessions[sessId] = {
     id: sessId,
     state: 'new',
+    ws: null,
     term: null,
     fitAddon: null,
   }
@@ -161,12 +116,13 @@ function initTerminalForSession(sessId) {
   term.open(container)
   fitAddon.fit()
 
+  // User input handler: base64-encoded to Session Engine
   term.onData((data) => {
-    if (ws && ws.readyState === WebSocket.OPEN && (sessions[sessId]?.state === 'connected' || sessions[sessId]?.state === 'connecting')) {
-      ws.send(JSON.stringify({
+    const sess = sessions[sessId]
+    if (sess?.ws && sess.ws.readyState === WebSocket.OPEN && sess.state === 'connected') {
+      sess.ws.send(JSON.stringify({
         type: 'input',
-        sessionId: sessId,
-        payload: { data: data },
+        data: toBase64(data),
       }))
     }
   })
@@ -187,7 +143,7 @@ function switchSession(sessId) {
   activeSessionId.value = sessId
   nextTick(() => {
     const sess = sessions[sessId]
-    if (sess && sess.fitAddon) {
+    if (sess?.fitAddon) {
       sess.fitAddon.fit()
       sendResize(sessId)
       sess.term.focus()
@@ -200,7 +156,7 @@ function closeSessionTab(sessId, evt) {
   disconnectSession(sessId)
 
   const sess = sessions[sessId]
-  if (sess && sess.term) {
+  if (sess?.term) {
     sess.term.dispose()
   }
   delete sessions[sessId]
@@ -211,20 +167,16 @@ function closeSessionTab(sessId, evt) {
   } else {
     activeSessionId.value = null
   }
-  fetchEngineStatus()
 }
 
 function sendResize(sessId) {
   const sess = sessions[sessId]
-  if (!sess || !sess.term || !ws || ws.readyState !== WebSocket.OPEN) return
+  if (!sess?.term || !sess?.ws || sess.ws.readyState !== WebSocket.OPEN) return
 
-  ws.send(JSON.stringify({
+  sess.ws.send(JSON.stringify({
     type: 'resize',
-    sessionId: sessId,
-    payload: {
-      cols: sess.term.cols,
-      rows: sess.term.rows,
-    },
+    cols: sess.term.cols || 80,
+    rows: sess.term.rows || 24,
   }))
 }
 
@@ -232,52 +184,108 @@ function connectCurrentSession() {
   if (!activeSessionId.value) return
   const sessId = activeSessionId.value
   const sess = sessions[sessId]
+  if (!sess) return
 
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
-    sess?.term?.writeln('\x1b[31m[ERROR] WebSocket to Vert.x is disconnected!\x1b[0m')
-    return
-  }
+  if (sess.state === 'connected' || sess.state === 'connecting') return
 
   sess.state = 'connecting'
-  sess.term.writeln(`\r\n\x1b[33mConnecting to ${username.value}@${host.value}:${port.value}...\x1b[0m`)
+  sess.term?.writeln(`\r\n\x1b[33mConnecting to ${username.value}@${host.value}:${port.value}...\x1b[0m`)
 
-  const payload = {
-    host: host.value.trim(),
-    port: parseInt(port.value, 10) || 22,
-    username: username.value.trim(),
-    authType: authType.value,
-    cols: sess.term.cols || 80,
-    rows: sess.term.rows || 24,
+  // Close existing socket if any
+  if (sess.ws) {
+    try {
+      sess.ws.close()
+    } catch (e) {
+      // ignore
+    }
+    sess.ws = null
   }
 
-  if (authType.value === 'password') {
-    payload.password = password.value
-  } else {
-    payload.privateKey = privateKey.value.trim()
+  const wsUrl = getSessionWsUrl(sessId)
+  const ws = new WebSocket(wsUrl)
+  sess.ws = ws
+
+  ws.onopen = () => {
+    console.log(`[WS] Connected for ${sessId}, sending open frame...`)
+    ws.send(JSON.stringify({
+      type: 'open',
+      host: host.value.trim(),
+      port: parseInt(port.value, 10) || 22,
+      username: username.value.trim(),
+      password: password.value,
+      cols: sess.term?.cols || 80,
+      rows: sess.term?.rows || 24,
+    }))
   }
 
-  ws.send(JSON.stringify({
-    type: 'open',
-    sessionId: sessId,
-    payload: payload,
-  }))
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data)
+      handleSessionMessage(sessId, msg)
+    } catch (err) {
+      console.error(`[WS ${sessId}] Parse error:`, err, event.data)
+    }
+  }
 
-  setTimeout(fetchEngineStatus, 600)
+  ws.onclose = () => {
+    console.log(`[WS ${sessId}] Disconnected`)
+    if (sess.state === 'connected' || sess.state === 'connecting') {
+      sess.state = 'closed'
+      sess.term?.writeln('\r\n\x1b[33m[SESSION CLOSED] Connection terminated.\x1b[0m\r\n')
+    }
+  }
+
+  ws.onerror = (err) => {
+    console.error(`[WS ${sessId}] Socket error:`, err)
+    sess.state = 'closed'
+    sess.term?.writeln('\r\n\x1b[31m[ERROR] WebSocket connection failed.\x1b[0m\r\n')
+  }
+}
+
+function handleSessionMessage(sessId, msg) {
+  const sess = sessions[sessId]
+  if (!sess || !sess.term) return
+
+  switch (msg.type) {
+    case 'output':
+      if (msg.data) {
+        try {
+          const decoded = fromBase64(msg.data)
+          sess.term.write(decoded)
+        } catch (e) {
+          console.error('[WS] Failed to decode base64 stdout:', e)
+        }
+      }
+      break
+
+    case 'state':
+      sess.state = 'connected'
+      sess.term.writeln(`\r\n\x1b[32m[ENGINE] ${msg.message || 'Connected'}\x1b[0m\r\n`)
+      sendResize(sessId)
+      break
+
+    case 'error':
+      sess.term.writeln(`\r\n\x1b[31m[ERROR] ${msg.message || 'Unknown error'}\x1b[0m\r\n`)
+      break
+
+    case 'closed':
+      sess.state = 'closed'
+      sess.term.writeln(`\r\n\x1b[33m[SESSION CLOSED] ${msg.message || 'Session closed'}\x1b[0m\r\n`)
+      break
+
+    default:
+      console.log(`[WS ${sessId}] Received unhandled message type:`, msg)
+  }
 }
 
 function disconnectSession(sessId) {
   const sess = sessions[sessId]
   if (!sess) return
 
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({
-      type: 'close',
-      sessionId: sessId,
-      payload: { reason: 'user_closed' },
-    }))
+  if (sess.ws && sess.ws.readyState === WebSocket.OPEN) {
+    sess.ws.close()
   }
   sess.state = 'closed'
-  setTimeout(fetchEngineStatus, 600)
 }
 
 function handleWindowResize() {
@@ -288,16 +296,16 @@ function handleWindowResize() {
 }
 
 onMounted(() => {
-  initWebSocket()
   createNewSession()
-  pollInterval = setInterval(fetchEngineStatus, 3000)
   window.addEventListener('resize', handleWindowResize)
 })
 
 onUnmounted(() => {
-  if (pollInterval) clearInterval(pollInterval)
   window.removeEventListener('resize', handleWindowResize)
-  if (ws) ws.close()
+  // Close all open WebSockets
+  Object.values(sessions).forEach(sess => {
+    if (sess.ws) sess.ws.close()
+  })
 })
 </script>
 
@@ -313,13 +321,14 @@ onUnmounted(() => {
         WebSession Manager &bull; Terminal Test Console
       </div>
       <div class="header-actions">
-        <span class="badge" :class="wsStatusClass">WebSocket: {{ wsStatus }}</span>
-        <button class="btn btn-secondary btn-sm" @click="fetchEngineStatus">&#x21bb; Refresh Pool</button>
+        <span class="badge" :class="activeWsStatusClass">
+          {{ activeSessionId ? `${activeSessionId}: ${activeWsStatus}` : 'No Session' }}
+        </span>
       </div>
     </header>
 
     <div class="workspace">
-      <!-- Left Sidebar: SSH Connection Menu & Live Process Pool -->
+      <!-- Left Sidebar: SSH Connection Menu & Session Overview -->
       <aside class="sidebar">
         <div class="sidebar-section">
           <div class="section-title">SSH Remote Connection</div>
@@ -338,34 +347,21 @@ onUnmounted(() => {
           </div>
 
           <div class="form-group">
-            <label>Authentication Method</label>
-            <select v-model="authType">
-              <option value="password">Password</option>
-              <option value="key">Private Key</option>
-            </select>
-          </div>
-
-          <div v-if="authType === 'password'" class="form-group">
             <label>Password</label>
             <input v-model="password" type="password" placeholder="Password" />
-          </div>
-
-          <div v-else class="form-group">
-            <label>Private Key (PEM)</label>
-            <textarea v-model="privateKey" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
           </div>
 
           <div class="form-actions">
             <button
               class="btn btn-primary"
-              :disabled="!activeSessionId || sessions[activeSessionId]?.state === 'connected' || sessions[activeSessionId]?.state === 'connecting'"
+              :disabled="!activeSession || activeSession.state === 'connected' || activeSession.state === 'connecting'"
               @click="connectCurrentSession"
             >
               Connect SSH
             </button>
             <button
               class="btn btn-danger"
-              :disabled="!activeSessionId || (sessions[activeSessionId]?.state !== 'connected' && sessions[activeSessionId]?.state !== 'connecting')"
+              :disabled="!activeSession || (activeSession.state !== 'connected' && activeSession.state !== 'connecting')"
               @click="disconnectSession(activeSessionId)"
             >
               Disconnect
@@ -373,40 +369,38 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Live Go Process Pool & Session Routing Monitor -->
+        <!-- Active Sessions Monitor -->
         <div class="sidebar-section pool-section">
           <div class="section-title">
-            <span>Live Go Process Pool</span>
-            <span class="pool-count">{{ poolData.totalActiveSessions || 0 }} Sess / {{ poolData.totalProcesses || 0 }} Procs</span>
+            <span>Active Sessions</span>
+            <span class="pool-count">{{ Object.keys(sessions).length }} Sessions</span>
           </div>
 
-          <div v-if="!poolData.processes || poolData.processes.length === 0" class="empty-pool">
-            No child processes active. Connect an SSH session to trigger process spawning!
+          <div v-if="Object.keys(sessions).length === 0" class="empty-pool">
+            No sessions open. Click "+ New Session" to create one!
           </div>
 
           <div v-else class="proc-list">
-            <div v-for="proc in poolData.processes" :key="proc.pid" class="proc-card">
+            <div
+              v-for="(sess, sid) in sessions"
+              :key="sid"
+              class="proc-card"
+              :class="{ 'card-active': sid === activeSessionId }"
+              @click="switchSession(sid)"
+            >
               <div class="proc-header">
-                <span class="proc-pid">PID: <strong>{{ proc.pid }}</strong></span>
+                <span class="proc-pid"><strong>{{ sid }}</strong></span>
                 <span
                   class="proc-slots"
-                  :style="{ color: proc.activeSessions >= proc.maxCapacity ? '#f59e0b' : '#10b981' }"
+                  :style="{
+                    color: sess.state === 'connected' ? '#10b981' : (sess.state === 'connecting' ? '#f59e0b' : '#94a3b8')
+                  }"
                 >
-                  {{ proc.activeSessions }} / {{ proc.maxCapacity }} slots
+                  {{ sess.state.toUpperCase() }}
                 </span>
               </div>
-              <div class="proc-bar">
-                <div
-                  class="proc-bar-fill"
-                  :style="{
-                    width: Math.min(100, (proc.activeSessions / proc.maxCapacity) * 100) + '%',
-                    backgroundColor: proc.activeSessions >= proc.maxCapacity ? '#f59e0b' : '#3b82f6'
-                  }"
-                ></div>
-              </div>
-              <div class="proc-sessions">
-                <span v-for="sid in proc.sessionIds" :key="sid" class="sess-pill">{{ sid }}</span>
-                <span v-if="!proc.sessionIds || proc.sessionIds.length === 0" class="idle-text">(0 sessions - idle)</span>
+              <div class="proc-endpoint">
+                ws://localhost:8888/ws/terminal/{{ sid }}
               </div>
             </div>
           </div>
@@ -503,8 +497,8 @@ onUnmounted(() => {
 }
 
 .sidebar {
-  width: 360px;
-  min-width: 320px;
+  width: 340px;
+  min-width: 300px;
   background-color: #1a1e28;
   border-right: 1px solid #31384c;
   display: flex;
@@ -597,9 +591,6 @@ input:focus, select:focus, textarea:focus {
 .btn-primary:hover:not(:disabled) { background-color: #2563eb; }
 .btn-danger { background-color: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); width: 100%; }
 .btn-danger:hover:not(:disabled) { background-color: rgba(239, 68, 68, 0.3); }
-.btn-secondary { background-color: #222736; color: #e2e8f0; border: 1px solid #31384c; }
-.btn-secondary:hover { background-color: #2a3042; }
-.btn-sm { font-size: 0.75rem; padding: 4px 8px; }
 
 .empty-pool {
   color: #64748b;
@@ -621,6 +612,17 @@ input:focus, select:focus, textarea:focus {
   border-radius: 6px;
   padding: 10px;
   font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.proc-card:hover {
+  border-color: #475569;
+}
+
+.proc-card.card-active {
+  border-color: #3b82f6;
+  background: #262c3e;
 }
 
 .proc-header {
@@ -628,46 +630,17 @@ input:focus, select:focus, textarea:focus {
   justify-content: space-between;
   align-items: center;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .proc-pid strong {
   color: #60a5fa;
 }
 
-.proc-bar {
-  height: 6px;
-  background: #0f172a;
-  border-radius: 3px;
-  overflow: hidden;
-  margin: 6px 0;
-}
-
-.proc-bar-fill {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.3s;
-}
-
-.proc-sessions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-
-.sess-pill {
-  background: #334155;
-  color: #cbd5e1;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  font-family: monospace;
-}
-
-.idle-text {
+.proc-endpoint {
   color: #64748b;
   font-size: 0.72rem;
+  font-family: monospace;
 }
 
 .terminal-main {

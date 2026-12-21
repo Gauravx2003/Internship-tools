@@ -78,8 +78,8 @@
 
         /* Left Sidebar: Host Connection Form & Process Monitor */
         .sidebar {
-            width: 360px;
-            min-width: 320px;
+            width: 340px;
+            min-width: 300px;
             background-color: var(--bg-panel);
             border-right: 1px solid var(--border-color);
             display: flex;
@@ -149,12 +149,17 @@
             transition: all 0.15s;
         }
 
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .btn-primary {
             background-color: var(--primary);
             color: white;
             width: 100%;
         }
-        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); }
 
         .btn-danger {
             background-color: rgba(239, 68, 68, 0.2);
@@ -162,16 +167,8 @@
             border: 1px solid rgba(239, 68, 68, 0.4);
             width: 100%;
         }
-        .btn-danger:hover { background-color: rgba(239, 68, 68, 0.3); }
+        .btn-danger:hover:not(:disabled) { background-color: rgba(239, 68, 68, 0.3); }
 
-        .btn-secondary {
-            background-color: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-        }
-        .btn-secondary:hover { background-color: #2a3042; }
-
-        /* Process Monitor Card */
         .proc-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -179,6 +176,17 @@
             padding: 10px;
             margin-bottom: 8px;
             font-size: 0.8rem;
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+
+        .proc-card:hover {
+            border-color: #475569;
+        }
+
+        .proc-card.card-active {
+            border-color: var(--primary);
+            background: #262c3e;
         }
 
         .proc-header {
@@ -186,36 +194,11 @@
             justify-content: space-between;
             align-items: center;
             font-weight: 600;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
-        .proc-bar {
-            height: 6px;
-            background: #1e293b;
-            border-radius: 3px;
-            overflow: hidden;
-            margin: 6px 0;
-        }
-
-        .proc-bar-fill {
-            height: 100%;
-            background: #3b82f6;
-            border-radius: 3px;
-            transition: width 0.3s;
-        }
-
-        .proc-sessions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-top: 6px;
-        }
-
-        .sess-tag {
-            background: #334155;
-            color: #cbd5e1;
-            padding: 2px 6px;
-            border-radius: 4px;
+        .proc-endpoint {
+            color: var(--text-muted);
             font-size: 0.72rem;
             font-family: monospace;
         }
@@ -259,6 +242,15 @@
             border-bottom-color: var(--primary);
             background: rgba(59, 130, 246, 0.08);
         }
+
+        .tab-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+        .dot-connected { background: #34d399; box-shadow: 0 0 6px #34d399; }
+        .dot-connecting { background: #fbbf24; }
+        .dot-closed { background: #64748b; }
 
         .tab-close {
             color: #64748b;
@@ -316,16 +308,13 @@
             </svg>
             WebSession Manager &bull; Terminal Console
         </div>
-        <div style="display: flex; gap: 12px; align-items: center;">
-            <span id="wsStatusBadge" class="badge badge-disconnected">WebSocket: Disconnected</span>
-            <button class="btn btn-secondary" onclick="refreshEngineStatus()" style="font-size: 0.75rem; padding: 4px 8px;">
-                &#x21bb; Refresh Pool
-            </button>
+        <div>
+            <span id="wsStatusBadge" class="badge badge-disconnected">No Active Session</span>
         </div>
     </header>
 
     <div class="workspace">
-        <!-- Sidebar: Connection details & live pool status -->
+        <!-- Sidebar: Connection details & live sessions -->
         <div class="sidebar">
             <div class="section">
                 <div class="section-title">SSH Connection Parameters</div>
@@ -344,21 +333,8 @@
                 </div>
 
                 <div class="form-group">
-                    <label>Authentication Type</label>
-                    <select id="sshAuthType" onchange="toggleAuthFields()">
-                        <option value="password" selected>Password</option>
-                        <option value="key">Private Key</option>
-                    </select>
-                </div>
-
-                <div class="form-group" id="passwordGroup">
                     <label>Password</label>
                     <input type="password" id="sshPassword" value="benchpass" placeholder="Password" />
-                </div>
-
-                <div class="form-group" id="keyGroup" style="display: none;">
-                    <label>Private Key (PEM)</label>
-                    <textarea id="sshKey" rows="4" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
                 </div>
 
                 <div style="display: flex; gap: 8px; margin-top: 14px;">
@@ -371,15 +347,15 @@
                 </div>
             </div>
 
-            <!-- Live Go Process Pool & Session Routing Monitor -->
+            <!-- Active Sessions Monitor -->
             <div class="section" style="flex: 1;">
                 <div class="section-title">
-                    <span>Live Go Process Pool</span>
+                    <span>Active Sessions</span>
                     <span id="totalSessionsCount" style="color: #60a5fa; font-weight: bold;">0 Sessions</span>
                 </div>
-                <div id="processPoolList" style="display: flex; flex-direction: column; gap: 8px;">
+                <div id="sessionList" style="display: flex; flex-direction: column; gap: 8px;">
                     <div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 20px 0;">
-                        No child processes running yet. Connect a session to spawn one!
+                        No active sessions. Click "+ New Session" to create one!
                     </div>
                 </div>
             </div>
@@ -402,97 +378,36 @@
     <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
 
     <script>
-        // Session tracking
-        let sessions = {}; // sessionId -> { term, fitAddon, state, wsConnected, div, tabBtn }
+        // Session tracking: sessionId -> { term, fitAddon, state, ws, div, tabBtn }
+        let sessions = {};
         let activeSessionId = null;
         let sessionCounter = 0;
-        let ws = null;
 
-        function getWsUrl() {
+        function toBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        function fromBase64(b64) {
+            const binary = window.atob(b64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return new TextDecoder().decode(bytes);
+        }
+
+        function getSessionWsUrl(sessionId) {
             const loc = window.location;
             if (loc.protocol === 'file:') {
-                return 'ws://localhost:8888/ws/test-engine';
+                return `ws://localhost:8888/ws/terminal/${encodeURIComponent(sessionId)}`;
             }
             const protocol = loc.protocol === 'https:' ? 'wss:' : 'ws:';
-            return `${protocol}//${loc.host}/ws/test-engine`;
-        }
-
-        function getApiUrl(path) {
-            const loc = window.location;
-            if (loc.protocol === 'file:') {
-                return `http://localhost:8888${path}`;
-            }
-            return path;
-        }
-
-        // Initialize shared WebSocket
-        function initWebSocket() {
-            const badge = document.getElementById('wsStatusBadge');
-            badge.className = 'badge badge-connecting';
-            badge.textContent = 'WebSocket: Connecting...';
-
-            ws = new WebSocket(getWsUrl());
-
-            ws.onopen = () => {
-                badge.className = 'badge badge-connected';
-                badge.textContent = 'WebSocket: Connected';
-                console.log("[WS] Connected to Vert.x engine");
-                refreshEngineStatus();
-            };
-
-            ws.onmessage = (event) => {
-                try {
-                    const msg = JSON.parse(event.data);
-                    const sessId = msg.sessionId || msg['session.id'];
-                    handleEngineMessage(sessId, msg);
-                } catch (e) {
-                    console.error("[WS] Error parsing JSON message:", e, event.data);
-                }
-            };
-
-            ws.onclose = () => {
-                badge.className = 'badge badge-disconnected';
-                badge.textContent = 'WebSocket: Disconnected';
-                console.warn("[WS] Disconnected. Reconnecting in 3s...");
-                setTimeout(initWebSocket, 3000);
-            };
-
-            ws.onerror = (err) => {
-                console.error("[WS] Socket error:", err);
-            };
-        }
-
-        function handleEngineMessage(sessionId, msg) {
-            const sess = sessions[sessionId];
-            if (!sess) return;
-
-            if (msg.type === 'output') {
-                const data = msg.payload?.data || '';
-                sess.term.write(data);
-
-                // Send backpressure acknowledgement back to Go engine
-                if (data.length > 0 && ws && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({
-                        type: 'ack',
-                        sessionId: sessionId,
-                        payload: { bytes: data.length }
-                    }));
-                }
-            } else if (msg.type === 'state') {
-                const state = msg.payload?.state || 'unknown';
-                sess.state = state;
-                sess.term.writeln(`\r\n\x1b[32m[ENGINE] State: ${state} - ${msg.payload?.message || ''}\x1b[0m\r\n`);
-                updateButtonStates();
-                refreshEngineStatus();
-            } else if (msg.type === 'error') {
-                sess.term.writeln(`\r\n\x1b[31m[ERROR] ${msg.payload?.code || 'ERROR'}: ${msg.payload?.message || ''}\x1b[0m\r\n`);
-                updateButtonStates();
-            } else if (msg.type === 'closed') {
-                sess.state = 'closed';
-                sess.term.writeln(`\r\n\x1b[33m[SESSION CLOSED] Reason: ${msg.payload?.reason || 'closed'} (Exit: ${msg.payload?.exitStatus ?? -1})\x1b[0m\r\n`);
-                updateButtonStates();
-                refreshEngineStatus();
-            }
+            return `${protocol}//${loc.host}/ws/terminal/${encodeURIComponent(sessionId)}`;
         }
 
         function createNewTab() {
@@ -505,6 +420,7 @@
             tabBtn.id = `tab-btn-${sessId}`;
             tabBtn.innerHTML = `
                 <span>${sessId}</span>
+                <span class="tab-dot dot-closed" id="dot-${sessId}"></span>
                 <span class="tab-close" onclick="closeTab('${sessId}', event)">&times;</span>
             `;
             tabBtn.onclick = () => switchTab(sessId);
@@ -545,19 +461,21 @@
 
             // Forward user keystrokes to Vert.x / Go
             term.onData(data => {
-                if (ws && ws.readyState === WebSocket.OPEN && sessions[sessId]?.state === 'connected') {
-                    ws.send(JSON.stringify({
+                const sess = sessions[sessId];
+                if (sess && sess.ws && sess.ws.readyState === WebSocket.OPEN && sess.state === 'connected') {
+                    sess.ws.send(JSON.stringify({
                         type: 'input',
-                        sessionId: sessId,
-                        payload: { data: data }
+                        data: toBase64(data)
                     }));
                 }
             });
 
             sessions[sessId] = {
+                id: sessId,
                 term: term,
                 fitAddon: fitAddon,
                 state: 'new',
+                ws: null,
                 div: termDiv,
                 tabBtn: tabBtn
             };
@@ -567,6 +485,7 @@
             term.writeln(`\x1b[36m Session created: ${sessId}\x1b[0m`);
             term.writeln('\x1b[90m Click "Connect SSH" on the left panel to establish connection.\x1b[0m');
             term.writeln('\x1b[34m=========================================================\x1b[0m\r\n');
+            renderSessionList();
         }
 
         function switchTab(sessId) {
@@ -589,6 +508,7 @@
             }, 50);
 
             updateButtonStates();
+            renderSessionList();
         }
 
         function closeTab(sessId, evt) {
@@ -608,20 +528,17 @@
                 activeSessionId = null;
                 updateButtonStates();
             }
-            refreshEngineStatus();
+            renderSessionList();
         }
 
         function sendResize(sessId) {
             const sess = sessions[sessId];
-            if (!sess || !ws || ws.readyState !== WebSocket.OPEN) return;
+            if (!sess || !sess.ws || sess.ws.readyState !== WebSocket.OPEN) return;
 
-            ws.send(JSON.stringify({
+            sess.ws.send(JSON.stringify({
                 type: 'resize',
-                sessionId: sessId,
-                payload: {
-                    cols: sess.term.cols,
-                    rows: sess.term.rows
-                }
+                cols: sess.term.cols || 80,
+                rows: sess.term.rows || 24
             }));
         }
 
@@ -637,44 +554,103 @@
             const sessId = activeSessionId;
             const sess = sessions[sessId];
 
-            if (!ws || ws.readyState !== WebSocket.OPEN) {
-                sess.term.writeln('\x1b[31m[ERROR] WebSocket to Vert.x is not connected!\x1b[0m');
-                return;
-            }
+            if (sess.state === 'connected' || sess.state === 'connecting') return;
 
             const host = document.getElementById('sshHost').value.trim();
             const port = parseInt(document.getElementById('sshPort').value, 10) || 22;
             const username = document.getElementById('sshUser').value.trim();
-            const authType = document.getElementById('sshAuthType').value;
             const password = document.getElementById('sshPassword').value;
-            const key = document.getElementById('sshKey').value.trim();
 
             sess.state = 'connecting';
             updateButtonStates();
-            sess.term.writeln(`\r\n\x1b[33mConnecting to ${username}@${host}:${port} over bounded Go process pipe...\x1b[0m`);
+            renderSessionList();
+            sess.term.writeln(`\r\n\x1b[33mConnecting to ${username}@${host}:${port}...\x1b[0m`);
 
-            const openPayload = {
-                host: host,
-                port: port,
-                username: username,
-                authType: authType,
-                cols: sess.term.cols || 80,
-                rows: sess.term.rows || 24
-            };
-
-            if (authType === 'password') {
-                openPayload.password = password;
-            } else {
-                openPayload.privateKey = key;
+            if (sess.ws) {
+                try { sess.ws.close(); } catch(e) {}
+                sess.ws = null;
             }
 
-            ws.send(JSON.stringify({
-                type: 'open',
-                sessionId: sessId,
-                payload: openPayload
-            }));
+            const wsUrl = getSessionWsUrl(sessId);
+            const ws = new WebSocket(wsUrl);
+            sess.ws = ws;
 
-            setTimeout(refreshEngineStatus, 500);
+            ws.onopen = () => {
+                console.log(`[WS] Connected for ${sessId}, sending open frame`);
+                ws.send(JSON.stringify({
+                    type: 'open',
+                    host: host,
+                    port: port,
+                    username: username,
+                    password: password,
+                    cols: sess.term.cols || 80,
+                    rows: sess.term.rows || 24
+                }));
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    handleSessionMessage(sessId, msg);
+                } catch (e) {
+                    console.error("[WS] Error parsing JSON message:", e, event.data);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log(`[WS ${sessId}] Connection closed`);
+                if (sess.state === 'connected' || sess.state === 'connecting') {
+                    sess.state = 'closed';
+                    sess.term.writeln('\r\n\x1b[33m[SESSION CLOSED] Disconnected.\x1b[0m\r\n');
+                }
+                updateButtonStates();
+                renderSessionList();
+            };
+
+            ws.onerror = (err) => {
+                console.error(`[WS ${sessId}] Socket error:`, err);
+                sess.state = 'closed';
+                sess.term.writeln('\r\n\x1b[31m[ERROR] WebSocket error.\x1b[0m\r\n');
+                updateButtonStates();
+                renderSessionList();
+            };
+        }
+
+        function handleSessionMessage(sessionId, msg) {
+            const sess = sessions[sessionId];
+            if (!sess) return;
+
+            switch (msg.type) {
+                case 'output':
+                    if (msg.data) {
+                        try {
+                            const decoded = fromBase64(msg.data);
+                            sess.term.write(decoded);
+                        } catch (e) {
+                            console.error('[WS] Failed to decode base64 output:', e);
+                        }
+                    }
+                    break;
+
+                case 'state':
+                    sess.state = 'connected';
+                    sess.term.writeln(`\r\n\x1b[32m[ENGINE] ${msg.message || 'Connected'}\x1b[0m\r\n`);
+                    sendResize(sessionId);
+                    updateButtonStates();
+                    renderSessionList();
+                    break;
+
+                case 'error':
+                    sess.term.writeln(`\r\n\x1b[31m[ERROR] ${msg.message || 'Unknown error'}\x1b[0m\r\n`);
+                    break;
+
+                case 'closed':
+                    sess.state = 'closed';
+                    sess.term.writeln(`\r\n\x1b[33m[SESSION CLOSED] ${msg.message || 'Session closed'}\x1b[0m\r\n`);
+                    updateButtonStates();
+                    renderSessionList();
+                    break;
+            }
         }
 
         function disconnectCurrentSession() {
@@ -686,25 +662,24 @@
             const sess = sessions[sessId];
             if (!sess) return;
 
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: 'close',
-                    sessionId: sessId,
-                    payload: { reason: 'user_disconnected' }
-                }));
+            if (sess.ws && sess.ws.readyState === WebSocket.OPEN) {
+                sess.ws.close();
             }
             sess.state = 'closed';
             updateButtonStates();
-            setTimeout(refreshEngineStatus, 500);
+            renderSessionList();
         }
 
         function updateButtonStates() {
             const btnConnect = document.getElementById('btnConnect');
             const btnDisconnect = document.getElementById('btnDisconnect');
+            const badge = document.getElementById('wsStatusBadge');
 
             if (!activeSessionId || !sessions[activeSessionId]) {
                 btnConnect.disabled = true;
                 btnDisconnect.disabled = true;
+                badge.className = 'badge badge-disconnected';
+                badge.textContent = 'No Active Session';
                 return;
             }
 
@@ -712,89 +687,71 @@
             if (state === 'connected') {
                 btnConnect.disabled = true;
                 btnDisconnect.disabled = false;
+                badge.className = 'badge badge-connected';
+                badge.textContent = `${activeSessionId}: Connected`;
             } else if (state === 'connecting') {
                 btnConnect.disabled = true;
                 btnDisconnect.disabled = false;
+                badge.className = 'badge badge-connecting';
+                badge.textContent = `${activeSessionId}: Connecting...`;
             } else {
                 btnConnect.disabled = false;
                 btnDisconnect.disabled = true;
+                badge.className = 'badge badge-disconnected';
+                badge.textContent = `${activeSessionId}: ${state === 'closed' ? 'Closed' : 'Ready'}`;
             }
+
+            // Update tab dots
+            Object.values(sessions).forEach(s => {
+                const dot = document.getElementById(`dot-${s.id}`);
+                if (dot) {
+                    dot.className = 'tab-dot ' + (
+                        s.state === 'connected' ? 'dot-connected' :
+                        s.state === 'connecting' ? 'dot-connecting' : 'dot-closed'
+                    );
+                }
+            });
         }
 
-        function toggleAuthFields() {
-            const type = document.getElementById('sshAuthType').value;
-            if (type === 'password') {
-                document.getElementById('passwordGroup').style.display = 'block';
-                document.getElementById('keyGroup').style.display = 'none';
-            } else {
-                document.getElementById('passwordGroup').style.display = 'none';
-                document.getElementById('keyGroup').style.display = 'block';
-            }
-        }
-
-        // Live Go Process Pool Status Monitor
-        async function refreshEngineStatus() {
-            try {
-                const res = await fetch(getApiUrl('/engine/status'));
-                if (!res.ok) return;
-                const data = await res.json();
-                renderProcessPool(data);
-            } catch (err) {
-                console.warn("[Monitor] Could not fetch /engine/status:", err.message);
-            }
-        }
-
-        function renderProcessPool(data) {
-            const listDiv = document.getElementById('processPoolList');
+        function renderSessionList() {
+            const listDiv = document.getElementById('sessionList');
             const totalSess = document.getElementById('totalSessionsCount');
+            const sessionKeys = Object.keys(sessions);
 
-            totalSess.textContent = `${data.totalActiveSessions || 0} Sessions / ${data.totalProcesses || 0} Procs`;
+            totalSess.textContent = `${sessionKeys.length} Sessions`;
 
-            if (!data.processes || data.processes.length === 0) {
+            if (sessionKeys.length === 0) {
                 listDiv.innerHTML = `
                     <div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 20px 0;">
-                        No child processes running yet. Connect a session to spawn one!
+                        No active sessions. Click "+ New Session" to create one!
                     </div>
                 `;
                 return;
             }
 
-            listDiv.innerHTML = data.processes.map(p => {
-                const max = p.maxCapacity || 5;
-                const cur = p.activeSessions || 0;
-                const pct = Math.min(100, (cur / max) * 100);
-                const isFull = cur >= max;
-                const statusColor = p.isAlive ? (isFull ? '#f59e0b' : '#10b981') : '#ef4444';
-
-                const sessionTags = (p.sessionIds || []).map(s => `
-                    <span class="sess-tag">${s}</span>
-                `).join('');
+            listDiv.innerHTML = sessionKeys.map(sid => {
+                const s = sessions[sid];
+                const isActive = sid === activeSessionId;
+                const statusColor = s.state === 'connected' ? '#10b981' : (s.state === 'connecting' ? '#f59e0b' : '#94a3b8');
 
                 return `
-                    <div class="proc-card">
+                    <div class="proc-card ${isActive ? 'card-active' : ''}" onclick="switchTab('${sid}')">
                         <div class="proc-header">
-                            <span>PID: <strong style="color: #60a5fa;">${p.pid}</strong></span>
+                            <span>Session: <strong style="color: #60a5fa;">${sid}</strong></span>
                             <span style="color: ${statusColor}; font-weight: normal;">
-                                ${cur} / ${max} slots (${p.isAlive ? 'Alive' : 'Terminated'})
+                                ${s.state.toUpperCase()}
                             </span>
                         </div>
-                        <div class="proc-bar">
-                            <div class="proc-bar-fill" style="width: ${pct}%; background: ${statusColor};"></div>
-                        </div>
-                        <div class="proc-sessions">
-                            ${sessionTags || '<span style="color: #64748b; font-size: 0.72rem;">(0 sessions - idle)</span>'}
+                        <div class="proc-endpoint">
+                            ws://localhost:8888/ws/terminal/${sid}
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
-        // Periodic auto-refresh every 3 seconds
-        setInterval(refreshEngineStatus, 3000);
-
         // Bootstrap on load
         window.addEventListener('DOMContentLoaded', () => {
-            initWebSocket();
             createNewTab();
         });
     </script>

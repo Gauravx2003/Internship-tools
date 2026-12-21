@@ -16,17 +16,17 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 5174,
     proxy: {
       '/ws': {
-        target: 'ws://localhost:8888',
+        target: 'ws://localhost:8889',
         ws: true,
       },
       '/engine': {
-        target: 'http://localhost:8888',
+        target: 'http://localhost:8889',
       },
       '/api': {
-        target: 'http://localhost:8888',
+        target: 'http://localhost:8889',
       },
     },
   },

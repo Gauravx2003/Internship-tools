@@ -35,7 +35,7 @@ public final class Constants
 
     // ---------------- Defaults ----------------
 
-    public static final int DEFAULT_HTTP_PORT = 8888;
+    public static final int DEFAULT_HTTP_PORT = 8889;
 
     public static final String DEFAULT_DB_HOST = "localhost";
 
@@ -47,7 +47,7 @@ public final class Constants
 
     public static final int DEFAULT_SESSION_TIMEOUT_MINUTES = 15;
 
-    public static final int DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC = 5;
+    public static final int DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC = 1;
 
     public static final String DEFAULT_ENGINE_BINARY_PATH = "../session-engine/bin/session-engine";
 
