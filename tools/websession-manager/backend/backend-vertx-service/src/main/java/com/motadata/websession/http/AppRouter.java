@@ -15,6 +15,8 @@ import java.time.Instant;
 
 public class AppRouter {
 
+
+
     public static Router create(
         Vertx vertx,
         AuthRouter authRouter,
@@ -51,4 +53,6 @@ public class AppRouter {
 
         return router;
     }
+
+
 }
