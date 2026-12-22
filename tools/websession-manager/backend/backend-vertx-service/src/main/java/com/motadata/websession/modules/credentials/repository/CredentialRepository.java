@@ -13,18 +13,18 @@ import java.util.Optional;
 public interface CredentialRepository
 {
 
-    Future<JsonObject> create(String userId, JsonObject credential);
+    Future<JsonObject> create(Long userId, JsonObject credential);
 
-    Future<Optional<JsonObject>> findById(String userId, String id);
+    Future<Optional<JsonObject>> findById(Long userId, Long id);
 
-    Future<JsonArray> listByUserId(String userId);
+    Future<JsonArray> listByUserId(Long userId);
 
     /**
      * Updates only the fields that are present (non-null) in the given credential.
      */
-    Future<Optional<JsonObject>> update(String userId, String id, JsonObject credential);
+    Future<Optional<JsonObject>> update(Long userId, Long id, JsonObject credential);
 
-    Future<Boolean> delete(String userId, String id);
+    Future<Boolean> delete(Long userId, Long id);
 
-    Future<Optional<String>> findEncryptedSecret(String userId, String id);
+    Future<Optional<String>> findEncryptedSecret(Long userId, Long id);
 }

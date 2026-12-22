@@ -11,15 +11,15 @@ import io.vertx.core.json.JsonObject;
 public interface CredentialService
 {
 
-    Future<JsonObject> create(String userId, JsonObject payload);
+    Future<JsonObject> create(Long userId, JsonObject payload);
 
-    Future<JsonObject> get(String userId, String id);
+    Future<JsonObject> get(Long userId, Long id);
 
-    Future<JsonArray> list(String userId);
+    Future<JsonArray> list(Long userId);
 
-    Future<JsonObject> update(String userId, String id, JsonObject payload);
+    Future<JsonObject> update(Long userId, Long id, JsonObject payload);
 
-    Future<Void> delete(String userId, String id);
+    Future<Void> delete(Long userId, Long id);
 
-    Future<String> decryptSecret(String userId, String id);
+    Future<String> decryptSecret(Long userId, Long id);
 }

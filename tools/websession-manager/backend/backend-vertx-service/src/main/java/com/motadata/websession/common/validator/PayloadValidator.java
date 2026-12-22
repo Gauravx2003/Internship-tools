@@ -2,6 +2,7 @@ package com.motadata.websession.common.validator;
 
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.common.error.ErrorCodes;
+import com.motadata.websession.common.util.JsonUtil;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 
@@ -69,6 +70,18 @@ public class PayloadValidator
             }
 
             return !(value instanceof Integer port) || port < 1 || port > 65535;
+        }, message));
+
+        return this;
+    }
+
+    public PayloadValidator validIdIfPresent(String field, String message)
+    {
+        rules.add(new Rule(json ->
+        {
+            Object value = json.getValue(field);
+
+            return value != null && !JsonUtil.isPositiveId(value);
         }, message));
 
         return this;

@@ -1,6 +1,8 @@
 package com.motadata.websession.common.util;
 
 import com.motadata.websession.common.Constants;
+import com.motadata.websession.common.error.ApiException;
+import com.motadata.websession.common.error.ErrorCodes;
 import io.vertx.core.Future;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.json.DecodeException;
@@ -48,15 +50,35 @@ public final class HttpUtil
         }
     }
 
-    public static String userId(RoutingContext ctx)
+    public static Long userId(RoutingContext ctx)
     {
         return ctx.get(Constants.CTX_USER_ID);
     }
 
-    public static String pathId(RoutingContext ctx)
+  public static Long pathId(RoutingContext ctx)
+  {
+    String rawId = ctx.pathParam("id");
+
+    try
     {
-        return ctx.pathParam(Constants.PATH_PARAM_ID);
+      long id = Long.parseLong(rawId);
+
+      if (id <= 0)
+      {
+        throw new NumberFormatException();
+      }
+
+      return id;
     }
+    catch (NumberFormatException e)
+    {
+      throw new ApiException(
+        400,
+        ErrorCodes.INVALID_REQUEST,
+        "Invalid ID"
+      );
+    }
+  }
 
     public static JsonObject message(String message)
     {

@@ -12,16 +12,16 @@ import java.util.Optional;
 public interface HostRepository
 {
 
-    Future<JsonObject> create(String userId, JsonObject host);
+    Future<JsonObject> create(Long userId, JsonObject host);
 
-    Future<Optional<JsonObject>> findById(String userId, String id);
+    Future<Optional<JsonObject>> findById(Long userId, Long id);
 
-    Future<JsonArray> listByUserId(String userId);
+    Future<JsonArray> listByUserId(Long userId);
 
     /**
      * Updates only the fields that are present (non-null) in the given host.
      */
-    Future<Optional<JsonObject>> update(String userId, String id, JsonObject host);
+    Future<Optional<JsonObject>> update(Long userId, Long id, JsonObject host);
 
-    Future<Boolean> delete(String userId, String id);
+    Future<Boolean> delete(Long userId, Long id);
 }

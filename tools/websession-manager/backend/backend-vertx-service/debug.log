@@ -580,3 +580,19 @@
 2026/12/21 22:54:28 Closing session explicitly : s1
 2026/12/21 22:54:28 Closing Session by unblocking shell reading: s1
 2026/12/21 22:54:34 idle for 5s - exiting
+2026/12/22 12:19:29 Go Engine Started....
+2026/12/22 12:19:29 Got session frame type: open
+2026/12/22 12:43:34 Go Engine Started....
+2026/12/22 12:43:34 Got session frame type: open
+2026/12/22 13:46:41 Go Engine Started....
+2026/12/22 13:46:41 Got session frame type: open
+2026/12/22 14:16:02 Go Engine Started....
+2026/12/22 14:16:02 Got session frame type: open
+2026/12/22 14:16:18 Got session frame type: close
+2026/12/22 14:16:18 Entering close method to clear session : 2ef62103-0d62-448b-9b79-22fe0d15fdc3
+2026/12/22 14:16:18 Closing session explicitly : 2ef62103-0d62-448b-9b79-22fe0d15fdc3
+2026/12/22 14:16:18 Closing Session by unblocking shell reading: 2ef62103-0d62-448b-9b79-22fe0d15fdc3
+2026/12/22 14:16:24 idle for 5s - exiting
+2026/12/22 15:37:13 Go Engine Started....
+2026/12/22 15:37:14 Got session frame type: open
+2026/12/22 15:37:35 Got session frame type: input

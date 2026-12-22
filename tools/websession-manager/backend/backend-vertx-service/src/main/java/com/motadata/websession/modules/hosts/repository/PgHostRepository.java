@@ -11,7 +11,6 @@ import io.vertx.sqlclient.Tuple;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 
 public class PgHostRepository implements HostRepository
 {
@@ -30,9 +29,9 @@ public class PgHostRepository implements HostRepository
     private static final String LIST_BY_USER = SELECT + "hosts" + JOIN_CREDENTIAL + "WHERE h.user_id = $1 ORDER BY h.created_at DESC";
 
     private static final String INSERT = "WITH saved AS ("
-        + "INSERT INTO hosts (id, user_id, name, address, port, credential_id, color, tags, favorite, "
+        + "INSERT INTO hosts (user_id, name, address, port, credential_id, color, tags, favorite, "
         + "post_connect_script, logging_enabled, agent_id) "
-        + "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *) "
+        + "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *) "
         + SELECT + "saved" + JOIN_CREDENTIAL;
 
     private static final String UPDATE = "WITH saved AS ("
@@ -61,13 +60,13 @@ public class PgHostRepository implements HostRepository
     }
 
     @Override
-    public Future<JsonObject> create(String userId, JsonObject host)
+    public Future<JsonObject> create(Long userId, JsonObject host)
     {
-        Tuple params = Tuple.of(UUID.randomUUID().toString(), userId)
+        Tuple params = Tuple.of(userId)
             .addValue(host.getString(Constants.NAME))
             .addValue(host.getString(Constants.ADDRESS))
             .addValue(Objects.requireNonNullElse(host.getInteger(Constants.PORT), Constants.DEFAULT_SSH_PORT))
-            .addValue(host.getString(Constants.CREDENTIAL_ID))
+            .addValue(host.getLong(Constants.CREDENTIAL_ID))
             .addValue(host.getString(Constants.COLOR))
             .addValue(host.getString(Constants.TAGS))
             .addValue(Objects.requireNonNullElse(host.getBoolean(Constants.FAVORITE), false))
@@ -81,7 +80,7 @@ public class PgHostRepository implements HostRepository
     }
 
     @Override
-    public Future<Optional<JsonObject>> findById(String userId, String id)
+    public Future<Optional<JsonObject>> findById(Long userId, Long id)
     {
         return pool.preparedQuery(FIND_BY_ID)
             .execute(Tuple.of(userId, id))
@@ -89,7 +88,7 @@ public class PgHostRepository implements HostRepository
     }
 
     @Override
-    public Future<JsonArray> listByUserId(String userId)
+    public Future<JsonArray> listByUserId(Long userId)
     {
         return pool.preparedQuery(LIST_BY_USER)
             .execute(Tuple.of(userId))
@@ -97,13 +96,13 @@ public class PgHostRepository implements HostRepository
     }
 
     @Override
-    public Future<Optional<JsonObject>> update(String userId, String id, JsonObject host)
+    public Future<Optional<JsonObject>> update(Long userId, Long id, JsonObject host)
     {
         Tuple params = Tuple.of(userId, id)
             .addValue(host.getString(Constants.NAME))
             .addValue(host.getString(Constants.ADDRESS))
             .addValue(host.getInteger(Constants.PORT))
-            .addValue(host.getString(Constants.CREDENTIAL_ID))
+            .addValue(host.getLong(Constants.CREDENTIAL_ID))
             .addValue(host.getString(Constants.COLOR))
             .addValue(host.getString(Constants.TAGS))
             .addValue(host.getBoolean(Constants.FAVORITE))
@@ -117,7 +116,7 @@ public class PgHostRepository implements HostRepository
     }
 
     @Override
-    public Future<Boolean> delete(String userId, String id)
+    public Future<Boolean> delete(Long userId, Long id)
     {
         return pool.preparedQuery(DELETE)
             .execute(Tuple.of(userId, id))
@@ -126,7 +125,7 @@ public class PgHostRepository implements HostRepository
 
     private JsonObject mapRow(Row row)
     {
-        String credentialId = row.getString("credential_id");
+        Long credentialId = row.getLong("credential_id");
 
         JsonObject credential = credentialId == null ? null : new JsonObject()
             .put(Constants.ID, credentialId)
@@ -135,7 +134,7 @@ public class PgHostRepository implements HostRepository
             .put(Constants.AUTH_TYPE, row.getString("credential_auth_type"));
 
         return new JsonObject()
-            .put(Constants.ID, row.getString("id"))
+            .put(Constants.ID, row.getLong("id"))
             .put(Constants.NAME, row.getString("name"))
             .put(Constants.ADDRESS, row.getString("address"))
             .put(Constants.PORT, row.getInteger("port"))

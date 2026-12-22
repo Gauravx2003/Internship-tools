@@ -18,6 +18,8 @@ public class HostServiceImpl implements HostService
 
     private static final String PORT_MESSAGE = "Port must be between 1 and 65535";
 
+    private static final String CREDENTIAL_ID_MESSAGE = "Invalid credential ID";
+
     private final HostRepository hostRepository;
 
     private final CredentialService credentialService;
@@ -34,52 +36,54 @@ public class HostServiceImpl implements HostService
      * "credential.id" of an existing credential, or "username" + "password" to create a new one inline.
      */
     @Override
-    public Future<JsonObject> create(String userId, JsonObject payload)
+    public Future<JsonObject> create(Long userId, JsonObject payload)
     {
         return PayloadValidator.of(payload)
             .requireNonEmpty(Constants.NAME, "Host name is required")
             .requireNonEmpty(Constants.ADDRESS, "Address is required")
             .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+            .validIdIfPresent(Constants.CREDENTIAL_ID, CREDENTIAL_ID_MESSAGE)
             .validate()
             .compose(valid -> resolveCredentialId(userId, payload))
             .compose(credentialId -> hostRepository.create(userId, toHostRecord(payload, credentialId)));
     }
 
     @Override
-    public Future<JsonObject> get(String userId, String id)
+    public Future<JsonObject> get(Long userId, Long id)
     {
         return hostRepository.findById(userId, id).compose(this::orNotFound);
     }
 
     @Override
-    public Future<JsonArray> list(String userId)
+    public Future<JsonArray> list(Long userId)
     {
         return hostRepository.listByUserId(userId);
     }
 
     @Override
-    public Future<JsonObject> update(String userId, String id, JsonObject payload)
+    public Future<JsonObject> update(Long userId, Long id, JsonObject payload)
     {
         return PayloadValidator.of(payload)
             .nonEmptyIfPresent(Constants.NAME, "Host name cannot be empty")
             .nonEmptyIfPresent(Constants.ADDRESS, "Address cannot be empty")
             .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+            .validIdIfPresent(Constants.CREDENTIAL_ID, CREDENTIAL_ID_MESSAGE)
             .validate()
-            .compose(valid -> verifyCredential(userId, JsonUtil.trimmed(payload, Constants.CREDENTIAL_ID)))
+            .compose(valid -> verifyCredential(userId, payload.getLong(Constants.CREDENTIAL_ID)))
             .compose(credentialId -> hostRepository.update(userId, id, toHostRecord(payload, credentialId)))
             .compose(this::orNotFound);
     }
 
     @Override
-    public Future<Void> delete(String userId, String id)
+    public Future<Void> delete(Long userId, Long id)
     {
         return hostRepository.delete(userId, id)
             .compose(deleted -> deleted ? Future.<Void>succeededFuture() : Future.failedFuture(notFound()));
     }
 
-    private Future<String> resolveCredentialId(String userId, JsonObject payload)
+    private Future<Long> resolveCredentialId(Long userId, JsonObject payload)
     {
-        String credentialId = JsonUtil.trimmed(payload, Constants.CREDENTIAL_ID);
+        Long credentialId = payload.getLong(Constants.CREDENTIAL_ID);
 
         if (credentialId != null)
         {
@@ -106,13 +110,13 @@ public class HostServiceImpl implements HostService
             .put(Constants.AUTH_TYPE, Constants.AUTH_TYPE_PASSWORD)
             .put(Constants.SECRET, password);
 
-        return credentialService.create(userId, credential).map(created -> created.getString(Constants.ID));
+        return credentialService.create(userId, credential).map(created -> created.getLong(Constants.ID));
     }
 
     /**
      * Makes sure the credential exists and belongs to the user. A null id is passed through.
      */
-    private Future<String> verifyCredential(String userId, String credentialId)
+    private Future<Long> verifyCredential(Long userId, Long credentialId)
     {
         if (credentialId == null)
         {
@@ -122,7 +126,7 @@ public class HostServiceImpl implements HostService
         return credentialService.get(userId, credentialId).map(credential -> credentialId);
     }
 
-    private JsonObject toHostRecord(JsonObject payload, String credentialId)
+    private JsonObject toHostRecord(JsonObject payload, Long credentialId)
     {
         return new JsonObject()
             .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))

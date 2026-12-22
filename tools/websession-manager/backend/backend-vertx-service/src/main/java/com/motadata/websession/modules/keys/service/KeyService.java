@@ -6,5 +6,5 @@ import io.vertx.core.json.JsonObject;
 public interface KeyService
 {
 
-    Future<JsonObject> generateKey(String userId, JsonObject payload);
+    Future<JsonObject> generateKey(Long userId, JsonObject payload);
 }

@@ -17,7 +17,7 @@ public class KeyHandler
 
     public void handleGenerate(RoutingContext ctx)
     {
-        String userId = HttpUtil.userId(ctx);
+        Long userId = HttpUtil.userId(ctx);
 
         JsonObject body = ctx.body().asJsonObject();
 

@@ -36,7 +36,7 @@ public class CredentialServiceImpl implements CredentialService
     }
 
     @Override
-    public Future<JsonObject> create(String userId, JsonObject payload)
+    public Future<JsonObject> create(Long userId, JsonObject payload)
     {
         return PayloadValidator.of(payload)
             .requireNonEmpty(Constants.NAME, "Credential name is required")
@@ -53,19 +53,19 @@ public class CredentialServiceImpl implements CredentialService
     }
 
     @Override
-    public Future<JsonObject> get(String userId, String id)
+    public Future<JsonObject> get(Long userId, Long id)
     {
         return credentialRepository.findById(userId, id).compose(this::orNotFound);
     }
 
     @Override
-    public Future<JsonArray> list(String userId)
+    public Future<JsonArray> list(Long userId)
     {
         return credentialRepository.listByUserId(userId);
     }
 
     @Override
-    public Future<JsonObject> update(String userId, String id, JsonObject payload)
+    public Future<JsonObject> update(Long userId, Long id, JsonObject payload)
     {
         return PayloadValidator.of(payload)
             .nonEmptyIfPresent(Constants.NAME, "Credential name cannot be empty")
@@ -83,14 +83,14 @@ public class CredentialServiceImpl implements CredentialService
     }
 
     @Override
-    public Future<Void> delete(String userId, String id)
+    public Future<Void> delete(Long userId, Long id)
     {
         return credentialRepository.delete(userId, id)
             .compose(deleted -> deleted ? Future.<Void>succeededFuture() : Future.failedFuture(notFound()));
     }
 
     @Override
-    public Future<String> decryptSecret(String userId, String id)
+    public Future<String> decryptSecret(Long userId, Long id)
     {
         return credentialRepository.findEncryptedSecret(userId, id)
             .compose(secret -> secret.isPresent() ? Future.succeededFuture(secret.get()) : Future.failedFuture(notFound()))

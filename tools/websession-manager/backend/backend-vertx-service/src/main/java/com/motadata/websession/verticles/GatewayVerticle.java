@@ -1,5 +1,7 @@
 package com.motadata.websession.verticles;
 
+import com.motadata.websession.common.Constants;
+import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.config.AppConfig;
 import com.motadata.websession.eventbus.EventBusAddresses;
 import com.motadata.websession.http.AppRouter;
@@ -30,15 +32,15 @@ import com.motadata.websession.persistence.DatabasePool;
 import io.vertx.core.Future;
 import io.vertx.core.VerticleBase;
 import io.vertx.core.eventbus.MessageConsumer;
-import io.vertx.core.http.HttpServer;
-import io.vertx.core.http.HttpServerOptions;
-import io.vertx.core.http.ServerWebSocket;
+import io.vertx.core.http.*;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.sqlclient.Pool;
+import netscape.javascript.JSObject;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Verticle 1: HTTP server, REST APIs and auth, and the browser terminal WebSocket
@@ -49,6 +51,10 @@ public class GatewayVerticle extends VerticleBase
   private Pool dbPool;
 
   private HttpServer httpServer;
+
+  private AuthService authService;
+  private CredentialService credentialService;
+  private HostService hostService;
 
   // sessionId -> consumer of that session's engine output. Only touched on this event loop.
   private final Map<String, MessageConsumer<JsonObject>> outputConsumers = new HashMap<>();
@@ -62,10 +68,11 @@ public class GatewayVerticle extends VerticleBase
 
     Router appRouter = createAppRouter(config);
 
-    setupWebSocketHandler(appRouter);
+    //setupWebSocketHandler(appRouter);
 
     return vertx.createHttpServer(new HttpServerOptions()
-        .setMaxWebSocketFrameSize(64 * 1024))       // ek frame
+        .setMaxWebSocketFrameSize(64 * 1024))
+      .webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
       .requestHandler(appRouter)
       .listen(config.getHttpPort())
       .onSuccess(server ->
@@ -112,9 +119,9 @@ public class GatewayVerticle extends VerticleBase
     HostRepository hostRepository = new PgHostRepository(dbPool);
 
     // Services
-    AuthService authService = new AuthServiceImpl(vertx, userRepository, config);
-    CredentialService credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
-    HostService hostService = new HostServiceImpl(hostRepository, credentialService);
+    this.authService = new AuthServiceImpl(vertx, userRepository, config);
+    this.credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
+    this.hostService = new HostServiceImpl(hostRepository, credentialService);
     KeyService keyService = new KeyServiceImpl(vertx, credentialService);
 
     // Middleware
@@ -135,29 +142,73 @@ public class GatewayVerticle extends VerticleBase
     return AppRouter.create(vertx, authRouter, hostRouter, credentialRouter, keyRouter);
   }
 
-  private void setupWebSocketHandler(Router router)
+  private void handleWebSocketHandshake(ServerWebSocketHandshake handshake)
   {
-    router.get("/ws/terminal/:sessionId").handler(ctx ->
-    {
-      String sessionId = ctx.pathParam("sessionId");
+       if(!handshake.path().startsWith("/ws/terminal"))
+       {
+         handshake.reject(404);
+         return ;
+       }
 
-      if (sessionId == null || sessionId.isBlank())
-      {
-        ctx.response().setStatusCode(400).end("Missing sessionId");
+       String origin = handshake.headers().get("Origin");
 
-        return;
-      }
+       if(origin !=null && origin.equals(System.getenv("TERMINAL_ORIGIN")))
+       {
+         handshake.reject(403);
+         return;
+       }
 
-      ctx.request().toWebSocket()
-        .onSuccess(ws -> handleTerminalWebSocket(sessionId, ws))
-        .onFailure(ctx::fail);
-    });
+       String accessToken = extractWebSocketToken(handshake);
+
+       authService.authenticate(accessToken)
+         .onSuccess(user->{
+            Long userId = user.getLong(Constants.ID);
+
+            String sessionId = UUID.randomUUID().toString();
+
+            handshake.accept()
+              .onSuccess(ws->{
+                handleTerminalWebSocket(userId,sessionId,ws);
+              });
+         }).onFailure(err->{
+           handshake.reject(403);
+         });
   }
+
+  private String extractWebSocketToken(ServerWebSocketHandshake handshake)
+  {
+    String authorization = handshake.headers().get(HttpHeaders.AUTHORIZATION);
+
+    if (authorization != null
+      && authorization.regionMatches(true, 0, Constants.BEARER_PREFIX,
+      0, Constants.BEARER_PREFIX.length()))
+    {
+      return authorization.substring(Constants.BEARER_PREFIX.length()).trim();
+    }
+
+    String cookies = handshake.headers().get(HttpHeaders.COOKIE);
+
+    if (cookies != null)
+    {
+      for (String cookie : cookies.split(";"))
+      {
+        String[] parts = cookie.trim().split("=", 2);
+
+        if (parts.length == 2 && Constants.AUTH_COOKIE_NAME.equals(parts[0]))
+        {
+          return parts[1];
+        }
+      }
+    }
+
+    return null;
+  }
+
 
   /**
    * Bridges one browser WebSocket to the EventBus.
    */
-  private void handleTerminalWebSocket(String sessionId, ServerWebSocket ws)
+  private void handleTerminalWebSocket(Long userId, String sessionId, ServerWebSocket ws)
   {
     // A second socket for the same session would overwrite (and leak) the first consumer.
     // No close handler is set on purpose, so this rejected socket cannot close the real session.
@@ -201,19 +252,41 @@ public class GatewayVerticle extends VerticleBase
         switch (json.getString("type", ""))
         {
 
-          case "open" -> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
-              .put("sessionId", sessionId)
-              .put("host", json.getString("host"))
-              .put("port", json.getInteger("port", 22))
-              .put("username", json.getString("username"))
-              .put("password", json.getString("password"))
-              .put("cols", json.getInteger("cols", 80))
-              .put("rows", json.getInteger("rows", 24)))
-            .onFailure(err -> ws.writeTextMessage(new JsonObject()
-              .put("type", "error")
-              .put("sessionId", sessionId)
-              .put("message", String.valueOf(err.getMessage()))
-              .encode()));
+//          case "open" -> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
+//              .put("sessionId", sessionId)
+//              .put("host", json.getString("host"))
+//              .put("port", json.getInteger("port", 22))
+//              .put("username", json.getString("username"))
+//              .put("password", json.getString("password"))
+//              .put("cols", json.getInteger("cols", 80))
+//              .put("rows", json.getInteger("rows", 24)))
+//            .onFailure(err -> ws.writeTextMessage(new JsonObject()
+//              .put("type", "error")
+//              .put("sessionId", sessionId)
+//              .put("message", String.valueOf(err.getMessage()))
+//              .encode()));
+
+          case "open" -> {
+
+            Future.succeededFuture(json)
+              .compose(request -> resolveConnection(userId, request)
+                .compose(connection->{
+
+                  return vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection);
+
+                })
+                .onFailure(err->{
+
+                  ws.writeTextMessage(new JsonObject()
+                    .put("type","error")
+                    .put("sessionId",sessionId)
+                    .put("message",err.getMessage())
+                    .encode());
+
+                })
+              );
+
+          }
 
           case "input" -> vertx.eventBus().send(EventBusAddresses.ENGINE_INPUT, json);
 
@@ -247,4 +320,106 @@ public class GatewayVerticle extends VerticleBase
       vertx.eventBus().send(EventBusAddresses.ENGINE_CLOSE, new JsonObject().put("sessionId", sessionId));
     });
   }
+
+
+
+  //Helper methods for connection
+
+  private Future<JsonObject> validateConnection(JsonObject json)
+  {
+    String host = json.getString("host");
+
+    String username = json.getString("username");
+    String password = json.getString("password");
+
+    Integer port = json.getInteger("port");
+
+    if(host == null || username == null || password == null || port == null)
+    {
+      return Future.failedFuture("Host, Username and password required");
+    }
+
+    if(port<1 || port>65534)
+    {
+      return Future.failedFuture("Invalid port");
+    }
+
+    return Future.succeededFuture(new JsonObject()
+      .put("host", host)
+      .put("sessionId", json.getString("sessionId"))
+      .put("username", username)
+      .put("password", password)
+      .put("port", port)
+      .put("cols", json.getInteger("cols", 80))
+      .put("rows", json.getInteger("rows", 24)));
+  }
+
+  private Future<JsonObject> resolveCredential(Long userId, JsonObject json)
+  {
+    Long credentialId;
+
+    try
+    {
+      credentialId = JsonUtil.optionalId(json, Constants.CREDENTIAL_ID);
+    }
+    catch (IllegalArgumentException e)
+    {
+      return Future.failedFuture(e.getMessage());
+    }
+
+    if(credentialId == null)
+    {
+      return validateConnection(json);
+    }
+
+    return credentialService.get(userId, credentialId)
+      .compose(credential->{
+
+        json.put("username", credential.getString(Constants.USERNAME));
+
+        return credentialService.decryptSecret(userId,credentialId)
+          .compose(password->{
+             json.put("password", password);
+
+             return validateConnection(json);
+          });
+
+      });
+  }
+
+  private Future<JsonObject> resolveConnection(Long userId, JsonObject json)
+  {
+    Long hostId;
+
+    try
+    {
+      hostId = JsonUtil.optionalId(json, "host.id");
+    }
+    catch (IllegalArgumentException e)
+    {
+      return Future.failedFuture(e.getMessage());
+    }
+
+    if(hostId == null)
+    {
+      return resolveCredential(userId, json);
+    }
+
+    return hostService.get(userId, hostId)
+      .compose(host->{
+        json.put("host", host.getString(Constants.ADDRESS));
+
+        json.put("port", host.getInteger(Constants.PORT));
+
+        JsonObject credential = host.getJsonObject(Constants.CREDENTIAL);
+
+        if (credential != null)
+        {
+          json.put(Constants.CREDENTIAL_ID, credential.getLong(Constants.ID));
+        }
+
+        return resolveCredential(userId,json);
+      });
+  }
+
 }

@@ -29,7 +29,7 @@ public class SessionAuthMiddleware implements Handler<RoutingContext>
             {
                 ctx.put(Constants.CTX_USER, user);
 
-                ctx.put(Constants.CTX_USER_ID, user.getString(Constants.ID));
+                ctx.put(Constants.CTX_USER_ID, user.getLong(Constants.ID));
 
                 ctx.next();
             })

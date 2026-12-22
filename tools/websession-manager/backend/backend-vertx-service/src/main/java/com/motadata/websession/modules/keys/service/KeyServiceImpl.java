@@ -23,7 +23,7 @@ public class KeyServiceImpl implements KeyService
     }
 
     @Override
-    public Future<JsonObject> generateKey(String userId, JsonObject payload)
+    public Future<JsonObject> generateKey(Long userId, JsonObject payload)
     {
         JsonObject safePayload = payload != null ? payload : new JsonObject();
 
@@ -84,7 +84,7 @@ public class KeyServiceImpl implements KeyService
                     {
                         return new JsonObject()
 
-                            .put(Constants.CREDENTIAL_ID, savedCred.getString(Constants.ID))
+                            .put(Constants.CREDENTIAL_ID, savedCred.getLong(Constants.ID))
 
                             .put("name", finalName)
 

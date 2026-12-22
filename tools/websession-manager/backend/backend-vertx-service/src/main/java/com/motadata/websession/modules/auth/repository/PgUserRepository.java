@@ -12,7 +12,6 @@ import io.vertx.sqlclient.Row;
 import io.vertx.sqlclient.Tuple;
 
 import java.util.Optional;
-import java.util.UUID;
 
 public class PgUserRepository implements UserRepository
 {
@@ -23,7 +22,7 @@ public class PgUserRepository implements UserRepository
 
     private static final String FIND_BY_USERNAME = "SELECT " + COLUMNS + " FROM users WHERE username = $1";
 
-    private static final String INSERT = "INSERT INTO users (id, username, password_hash) VALUES ($1, $2, $3) RETURNING " + COLUMNS;
+    private static final String INSERT = "INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING " + COLUMNS;
 
     private final Pool pool;
 
@@ -44,7 +43,7 @@ public class PgUserRepository implements UserRepository
     public Future<JsonObject> create(String username, String passwordHash)
     {
         return pool.preparedQuery(INSERT)
-            .execute(Tuple.of(UUID.randomUUID().toString(), username, passwordHash))
+            .execute(Tuple.of(username, passwordHash))
             .map(rows -> mapRow(rows.iterator().next()))
             .recover(error ->
             {
@@ -60,7 +59,7 @@ public class PgUserRepository implements UserRepository
     private JsonObject mapRow(Row row)
     {
         return new JsonObject()
-            .put(Constants.ID, row.getString("id"))
+            .put(Constants.ID, row.getLong("id"))
             .put(Constants.USERNAME, row.getString("username"))
             .put(Constants.PASSWORD_HASH, row.getString("password_hash"))
             .put(Constants.CREATED_AT, DbUtil.timestamp(row, "created_at"));

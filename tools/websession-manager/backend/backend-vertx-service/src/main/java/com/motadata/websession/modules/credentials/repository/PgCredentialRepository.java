@@ -10,15 +10,14 @@ import io.vertx.sqlclient.Row;
 import io.vertx.sqlclient.Tuple;
 
 import java.util.Optional;
-import java.util.UUID;
 
 public class PgCredentialRepository implements CredentialRepository
 {
 
     private static final String COLUMNS = "id, name, username, auth_type, created_at, updated_at";
 
-    private static final String INSERT = "INSERT INTO credentials (id, user_id, name, username, auth_type, encrypted_secret) "
-        + "VALUES ($1, $2, $3, $4, $5, $6) RETURNING " + COLUMNS;
+    private static final String INSERT = "INSERT INTO credentials (user_id, name, username, auth_type, encrypted_secret) "
+        + "VALUES ($1, $2, $3, $4, $5) RETURNING " + COLUMNS;
 
     private static final String FIND_BY_ID = "SELECT " + COLUMNS + " FROM credentials WHERE user_id = $1 AND id = $2";
 
@@ -44,10 +43,9 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<JsonObject> create(String userId, JsonObject credential)
+    public Future<JsonObject> create(Long userId, JsonObject credential)
     {
         Tuple params = Tuple.of(
-            UUID.randomUUID().toString(),
             userId,
             credential.getString(Constants.NAME),
             credential.getString(Constants.USERNAME),
@@ -61,7 +59,7 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<Optional<JsonObject>> findById(String userId, String id)
+    public Future<Optional<JsonObject>> findById(Long userId, Long id)
     {
         return pool.preparedQuery(FIND_BY_ID)
             .execute(Tuple.of(userId, id))
@@ -69,7 +67,7 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<JsonArray> listByUserId(String userId)
+    public Future<JsonArray> listByUserId(Long userId)
     {
         return pool.preparedQuery(LIST_BY_USER)
             .execute(Tuple.of(userId))
@@ -77,7 +75,7 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<Optional<JsonObject>> update(String userId, String id, JsonObject credential)
+    public Future<Optional<JsonObject>> update(Long userId, Long id, JsonObject credential)
     {
         Tuple params = Tuple.of(
             userId,
@@ -94,7 +92,7 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<Boolean> delete(String userId, String id)
+    public Future<Boolean> delete(Long userId, Long id)
     {
         return pool.preparedQuery(DELETE)
             .execute(Tuple.of(userId, id))
@@ -102,7 +100,7 @@ public class PgCredentialRepository implements CredentialRepository
     }
 
     @Override
-    public Future<Optional<String>> findEncryptedSecret(String userId, String id)
+    public Future<Optional<String>> findEncryptedSecret(Long userId, Long id)
     {
         return pool.preparedQuery(FIND_SECRET)
             .execute(Tuple.of(userId, id))
@@ -114,7 +112,7 @@ public class PgCredentialRepository implements CredentialRepository
     private JsonObject mapRow(Row row)
     {
         return new JsonObject()
-            .put(Constants.ID, row.getString("id"))
+            .put(Constants.ID, row.getLong("id"))
             .put(Constants.NAME, row.getString("name"))
             .put(Constants.USERNAME, row.getString("username"))
             .put(Constants.AUTH_TYPE, row.getString("auth_type"))
