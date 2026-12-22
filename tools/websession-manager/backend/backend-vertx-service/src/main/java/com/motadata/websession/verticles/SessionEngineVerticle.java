@@ -1,18 +1,18 @@
 package com.motadata.websession.verticles;
 
+import com.motadata.websession.common.Constants;
 import com.motadata.websession.config.AppConfig;
 import com.motadata.websession.engine.EngineProcess;
 import com.motadata.websession.eventbus.EventBusAddresses;
 import io.vertx.core.Future;
 import io.vertx.core.VerticleBase;
 import io.vertx.core.eventbus.Message;
+import io.vertx.core.json.Json;
 import io.vertx.core.json.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.List;
+import java.util.*;
 
 /**
  * Verticle 2: owns the Go engine processes (a bounded number of sessions per process)
@@ -24,6 +24,8 @@ public class SessionEngineVerticle extends VerticleBase
 
   // Only touched on this verticle's event loop, so a plain list is enough
   private final List<EngineProcess> pool = new ArrayList<>();
+
+  private final Map<String, EngineProcess> sessionToProcess = new HashMap<>();
 
   @Override
   public Future<?> start()
@@ -68,26 +70,33 @@ public class SessionEngineVerticle extends VerticleBase
       return;
     }
 
-    EngineProcess process = null;
+    EngineProcess process;
 
     try
     {
       process = pick();
 
-      process.sessions.add(sessionId);
+      registerSession(sessionId, process);
 
-      process.writeToGoProcess(request.put("type", "open"));
+      JsonObject frame = request.copy().put("type","open");
 
-      // ACCEPTED only means "handed to Go"; the real result arrives later as a state or error frame
-      message.reply(new JsonObject().put("status", "ACCEPTED").put("sessionId", sessionId));
+      process.writeToGoProcess(frame)
+        .onSuccess(res ->
+        {
+
+          // ACCEPTED only means "handed to Go"; the real result arrives later as a state or error frame
+          message.reply(new JsonObject().put("status", "ACCEPTED").put("sessionId", sessionId));
+
+        }).onFailure(err ->
+        {
+
+          removeSession(sessionId,process);
+
+        });
+
     }
     catch (Exception e)
     {
-      if (process != null)
-      {
-        process.sessions.remove(sessionId);
-      }
-
       message.fail(500, e.getMessage());
     }
   }
@@ -117,20 +126,21 @@ public class SessionEngineVerticle extends VerticleBase
 
       case "resize" -> frame.put("cols", body.getInteger("cols")).put("rows", body.getInteger("rows"));
 
-      //default -> { }
+      default -> { }
     }
 
-    try
-    {
+    process.writeToGoProcess(frame)
+      .onFailure(err->
+      {
+        System.err.println("[ENGINE] write failed for session " + sessionId + ": " + err.getMessage());
 
-      System.out.println("Writing to go process: "+frame);
-      process.writeToGoProcess(frame);
+        vertx.eventBus().send(EventBusAddresses.clientSessionOut(sessionId), new JsonObject()
+          .put("type", "error")
+          .put("sessionId", sessionId)
+          .put("message", "Engine write failed"));
 
-    }
-    catch (IOException e)
-    {
-      System.err.println("[ENGINE] write failed for session " + sessionId + ": " + e.getMessage());
-    }
+      });
+
   }
 
   /** A live process with a free slot, otherwise a new one. */
@@ -155,16 +165,28 @@ public class SessionEngineVerticle extends VerticleBase
     return fresh;
   }
 
+
+  private void registerSession(String sessionId, EngineProcess process)
+  {
+    process.sessions.add(sessionId);
+
+    sessionToProcess.put(sessionId, process);
+  }
+
+  private void removeSession(String sessionId,EngineProcess process)
+  {
+
+    process.sessions.remove(sessionId);
+
+    sessionToProcess.remove(sessionId,process);
+
+  }
+
   private EngineProcess find(String sessionId)
   {
-    for (EngineProcess process : pool)
-    {
-      if (process.sessions.contains(sessionId))
-      {
-        return process;
-      }
-    }
-
-    return null;
+    return sessionToProcess.get(sessionId);
   }
+
+
+
 }

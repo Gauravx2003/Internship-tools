@@ -52,38 +52,9 @@ public class EngineProcess
 
   }
 
-//  public static EngineProcess start(Vertx vertx, String binaryPath, int maxSessions) throws IOException
-//  {
-//
-//    File logFile = new File("debug.log");
-//    Duration idle = Duration.ofSeconds(5);
-//
-//    Process process = new ProcessBuilder(
-//      binaryPath,
-//      "-max", String.valueOf(maxSessions),
-//      "-idle", idle.toSeconds() + "s")
-//      .redirectError(ProcessBuilder.Redirect.appendTo(logFile))
-//      .start();
-//
-//    EngineProcess engineProcess = new EngineProcess(process);
-//
-//    Thread reader = new Thread(() -> engineProcess.readFromGoProcess(vertx), "engine-reader-" + process.pid());
-//
-//    reader.setDaemon(true);
-//
-//    reader.start();
-//
-//    return engineProcess;
-//  }
-
   /** Writes one frame as a single JSON line to Go's stdin. */
-  public Future<Void> writeToGoProcess(JsonObject frame) throws IOException
+  public Future<Void> writeToGoProcess(JsonObject frame)
   {
-//    goStdin.write(frame.encode());
-//
-//    goStdin.write("\n");
-//
-//    goStdin.flush();
 
     return vertx.executeBlocking(()->{
       goStdin.write(frame.encode());
@@ -92,10 +63,7 @@ public class EngineProcess
 
       return null;
     }
-
     );
-
-
   }
 
   public boolean isAlive()

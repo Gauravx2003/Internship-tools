@@ -545,3 +545,38 @@
 2026/12/21 15:42:14 Go Engine Started....
 2026/12/21 15:42:14 Got session frame type: open
 2026/12/21 15:43:49 Got session frame type: input
+2026/12/21 22:27:39 Go Engine Started....
+2026/12/21 22:27:39 Got session frame type: open
+2026/12/21 22:39:15 Go Engine Started....
+2026/12/21 22:39:15 Got session frame type: open
+2026/12/21 22:39:29 Got session frame type: open
+2026/12/21 22:40:19 Go Engine Started....
+2026/12/21 22:40:19 Got session frame type: open
+2026/12/21 22:40:27 Got session frame type: close
+2026/12/21 22:40:27 Entering close method to clear session : s3
+2026/12/21 22:40:27 Closing session explicitly : s3
+2026/12/21 22:40:27 Closing Session by unblocking shell reading: s3
+2026/12/21 22:40:32 idle for 5s - exiting
+2026/12/21 22:41:43 Got session frame type: close
+2026/12/21 22:41:43 Entering close method to clear session : s2
+2026/12/21 22:41:43 Closing session explicitly : s2
+2026/12/21 22:41:43 Closing Session by unblocking shell reading: s2
+2026/12/21 22:41:46 Got session frame type: close
+2026/12/21 22:41:46 Entering close method to clear session : s1
+2026/12/21 22:41:46 Closing session explicitly : s1
+2026/12/21 22:41:46 Closing Session by unblocking shell reading: s1
+2026/12/21 22:41:52 idle for 5s - exiting
+2026/12/21 22:45:11 Go Engine Started....
+2026/12/21 22:45:11 Got session frame type: open
+2026/12/21 22:45:26 Got session frame type: close
+2026/12/21 22:45:26 Entering close method to clear session : s1
+2026/12/21 22:45:26 Closing session explicitly : s1
+2026/12/21 22:45:26 Closing Session by unblocking shell reading: s1
+2026/12/21 22:45:32 idle for 5s - exiting
+2026/12/21 22:54:24 Go Engine Started....
+2026/12/21 22:54:24 Got session frame type: open
+2026/12/21 22:54:28 Got session frame type: close
+2026/12/21 22:54:28 Entering close method to clear session : s1
+2026/12/21 22:54:28 Closing session explicitly : s1
+2026/12/21 22:54:28 Closing Session by unblocking shell reading: s1
+2026/12/21 22:54:34 idle for 5s - exiting
