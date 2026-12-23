@@ -61,6 +61,9 @@ func main() {
 		case "close":
 			m.Close(f.SessionId)
 
+		case "host_key_reply":
+			m.HandleHostKeyReply(f)
+
 		default:
 			log.Println("Unknown type:", f.Type)
 		}

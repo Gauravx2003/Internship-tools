@@ -42,6 +42,11 @@ public class SessionEngineVerticle extends VerticleBase
 
     eventBus.<JsonObject>consumer(EventBusAddresses.ENGINE_CLOSE, message -> forward("close", message.body()));
 
+    eventBus.<JsonObject>consumer(
+      EventBusAddresses.ENGINE_HOST_KEY_REPLY,
+      message -> forward("host_key_reply", message.body())
+    );
+
 
 
     return Future.succeededFuture();
@@ -126,6 +131,9 @@ public class SessionEngineVerticle extends VerticleBase
       case "input" -> frame.put("data", body.getString("data"));
 
       case "resize" -> frame.put("cols", body.getInteger("cols")).put("rows", body.getInteger("rows"));
+
+      case "host_key_reply" ->
+        frame.put("accepted", body.getBoolean("accepted", false));
 
       default -> { }
     }

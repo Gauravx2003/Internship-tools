@@ -31,7 +31,10 @@ type Session struct {
 	shellStdin io.WriteCloser
 }
 
-func connect(f Frame) (*Session, io.Reader, error) {
+func connect(
+	f Frame,
+	hostKeyCallback ssh.HostKeyCallback,
+) (*Session, io.Reader, error) {
 	if f.Port == 0 {
 		f.Port = 22
 	}
@@ -51,7 +54,7 @@ func connect(f Frame) (*Session, io.Reader, error) {
 			ssh.Password(f.Password),
 		},
 		Timeout:         30 * time.Second,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKeyCallback,
 	}
 
 	client, err := ssh.Dial("tcp", net.JoinHostPort(f.Host, strconv.Itoa(f.Port)), cfg)

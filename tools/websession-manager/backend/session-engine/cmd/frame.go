@@ -11,4 +11,8 @@ type Frame struct {
 	Message   string `json:"message,omitempty"`
 	Cols      int    `json:"cols,omitempty"`
 	Rows      int    `json:"rows,omitempty"`
+
+	Algorithm   string `json:"algorithm,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Accepted    bool   `json:"accepted,omitempty"`
 }

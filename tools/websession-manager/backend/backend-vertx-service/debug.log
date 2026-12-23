@@ -793,3 +793,38 @@
 2026/12/23 11:23:05 idle for 5s - exiting
 2026/12/23 11:23:08 Go Engine Started....
 2026/12/23 11:23:08 Got session frame type: open
+2026/12/23 11:54:22 Go Engine Started....
+2026/12/23 11:54:22 Got session frame type: open
+2026/12/23 11:54:52 Got session frame type: close
+2026/12/23 11:54:52 Entering close method to clear session : dc13c830-8f6f-40b1-89d8-8d03b4cc90a4
+2026/12/23 11:54:58 idle for 5s - exiting
+2026/12/23 11:55:57 Go Engine Started....
+2026/12/23 11:55:57 Got session frame type: open
+2026/12/23 12:00:10 Go Engine Started....
+2026/12/23 12:00:10 Got session frame type: open
+2026/12/23 12:01:10 Got session frame type: close
+2026/12/23 12:01:16 idle for 5s - exiting
+2026/12/23 12:03:18 Go Engine Started....
+2026/12/23 12:03:18 Got session frame type: open
+2026/12/23 12:03:23 Got session frame type: host_key_reply
+2026/12/23 12:04:17 Go Engine Started....
+2026/12/23 12:04:17 Got session frame type: open
+2026/12/23 12:04:26 Got session frame type: host_key_reply
+2026/12/23 12:04:26 Got session frame type: close
+2026/12/23 12:04:32 idle for 5s - exiting
+2026/12/23 12:04:52 Go Engine Started....
+2026/12/23 12:04:52 Got session frame type: open
+2026/12/23 12:04:53 Got session frame type: close
+2026/12/23 12:04:58 idle for 5s - exiting
+2026/12/23 12:05:41 Go Engine Started....
+2026/12/23 12:05:41 Got session frame type: open
+2026/12/23 12:06:32 Go Engine Started....
+2026/12/23 12:06:32 Got session frame type: open
+2026/12/23 12:06:41 Got session frame type: host_key_reply
+2026/12/23 12:06:51 Got session frame type: close
+2026/12/23 12:06:51 Closing Session by unblocking shell reading: a90ed4d9-a050-4619-bcad-0bdd87463071
+2026/12/23 12:06:54 Got session frame type: open
+2026/12/23 12:06:54 Got session frame type: close
+2026/12/23 12:07:00 idle for 5s - exiting
+2026/12/23 12:07:02 Go Engine Started....
+2026/12/23 12:07:02 Got session frame type: open

@@ -295,6 +295,14 @@ public class GatewayVerticle extends VerticleBase
 
           case "resize" -> vertx.eventBus().send(EventBusAddresses.ENGINE_RESIZE, json);
 
+          case "host_key_reply" ->
+          {
+            System.out.println("[GATEWAY] Host key reply: " + json);
+
+            vertx.eventBus().send(
+              EventBusAddresses.ENGINE_HOST_KEY_REPLY, json);
+          }
+
           default -> { }
         }
       }

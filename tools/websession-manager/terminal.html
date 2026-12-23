@@ -461,11 +461,96 @@
 
             // Forward user keystrokes to Vert.x / Go
             term.onData(data => {
+
                 const sess = sessions[sessId];
-                if (sess && sess.ws && sess.ws.readyState === WebSocket.OPEN && sess.state === 'connected') {
+
+                if (!sess || !sess.ws ||
+                    sess.ws.readyState !== WebSocket.OPEN) {
+                    return;
+                }
+
+                if (sess.awaitingHostKey) {
+
+                    for (const char of data) {
+
+                        // Enter
+                        if (char === '\r' || char === '\n') {
+
+                            const answer = sess.hostKeyInput.trim().toLowerCase();
+
+                            sess.term.write('\r\n');
+
+                            if (answer !== 'yes' && answer !== 'no') {
+
+                                sess.hostKeyInput = '';
+
+                                sess.term.write(
+                                    "Please type 'yes' or 'no': "
+                                );
+
+                                continue;
+                            }
+
+                            sess.ws.send(JSON.stringify({
+                                type: 'host_key_reply',
+                                accepted: answer === 'yes'
+                            }));
+
+                            sess.awaitingHostKey = false;
+                            sess.hostKeyInput = '';
+
+                            if (answer === 'yes') {
+                                sess.term.writeln('Host key accepted.');
+                            }
+
+                            return;
+                        }
+
+                        // Backspace
+                        if (char === '\x7f' || char === '\b') {
+
+                            if (sess.hostKeyInput.length > 0) {
+
+                                sess.hostKeyInput =
+                                    sess.hostKeyInput.slice(0, -1);
+
+                                sess.term.write('\b \b');
+                            }
+
+                            continue;
+                        }
+
+                        // Ctrl+C
+                        if (char === '\x03') {
+
+                            sess.term.write('^C\r\n');
+
+                            sess.awaitingHostKey = false;
+                            sess.hostKeyInput = '';
+
+                            sess.ws.close();
+
+                            return;
+                        }
+
+                        // Accept printable characters only
+                        if (/^[a-zA-Z ]$/.test(char) &&
+                            sess.hostKeyInput.length < 10) {
+
+                            sess.hostKeyInput += char;
+
+                            sess.term.write(char);
+                        }
+                    }
+
+                    return;
+                }
+
+                if (sess.state === 'connected') {
+
                     sess.ws.send(JSON.stringify({
                         type: 'input',
-                        data: toBase64(data)
+                        data: data
                     }));
                 }
             });
@@ -477,7 +562,10 @@
                 state: 'new',
                 ws: null,
                 div: termDiv,
-                tabBtn: tabBtn
+                tabBtn: tabBtn,
+
+                awaitingHostKey: false,
+                hostKeyInput: ''
             };
 
             switchTab(sessId);
@@ -603,6 +691,10 @@
                     sess.state = 'closed';
                     sess.term.writeln('\r\n\x1b[33m[SESSION CLOSED] Disconnected.\x1b[0m\r\n');
                 }
+
+                sess.awaitingHostKey = false;
+                sess.hostKeyInput = '';
+
                 updateButtonStates();
                 renderSessionList();
             };
@@ -649,6 +741,27 @@
                     sess.term.writeln(`\r\n\x1b[33m[SESSION CLOSED] ${msg.message || 'Session closed'}\x1b[0m\r\n`);
                     updateButtonStates();
                     renderSessionList();
+                    break;
+
+                case 'host_key':
+
+                    sess.awaitingHostKey = true;
+                    sess.hostKeyInput = '';
+
+                    sess.term.writeln(
+                        `\r\nThe authenticity of host '${msg.host}' can't be established.`
+                    );
+
+                    sess.term.writeln(
+                        `${msg.algorithm} key fingerprint is ${msg.fingerprint}.`
+                    );
+
+                    sess.term.write(
+                        'Are you sure you want to continue connecting (yes/no)? '
+                    );
+
+                    sess.term.focus();
+
                     break;
             }
         }
