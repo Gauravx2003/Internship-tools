@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/base64"
 	"log"
 	"sync"
 	"time"
@@ -95,13 +94,13 @@ func (m *Manager) Input(f Frame) {
 		return
 	}
 
-	data, err := base64.StdEncoding.DecodeString(f.Data)
+	//data, err := base64.StdEncoding.DecodeString(f.Data)
+	err := sess.WriteShellInput([]byte(f.Data))
 	if err != nil {
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: err.Error()})
 		return
 	}
 
-	err = sess.WriteShellInput(data)
 }
 
 func (m *Manager) get(id string) *Session {

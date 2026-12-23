@@ -255,7 +255,8 @@ public class GatewayVerticle extends VerticleBase
         switch (json.getString("type", ""))
         {
 
-//          case "open" -> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
+//          case "open" -> {
+//            vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
 //              .put("sessionId", sessionId)
 //              .put("host", json.getString("host"))
 //              .put("port", json.getInteger("port", 22))
@@ -268,6 +269,7 @@ public class GatewayVerticle extends VerticleBase
 //              .put("sessionId", sessionId)
 //              .put("message", String.valueOf(err.getMessage()))
 //              .encode()));
+//          }
 
           case "open" -> {
 

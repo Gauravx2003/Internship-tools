@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: websession-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: websession_db
+      POSTGRES_USER: websession_app
+      POSTGRES_PASSWORD: websession_dev_password
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U websession_app -d websession_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

@@ -57,6 +57,7 @@ public class EngineProcess
   {
 
     return vertx.executeBlocking(()->{
+
       goStdin.write(frame.encode());
       goStdin.write("\n");
       goStdin.flush();
