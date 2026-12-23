@@ -58,6 +58,18 @@ public class PayloadValidator
         return this;
     }
 
+  public PayloadValidator requireMaxLength(String field, int maxLength, String message)
+  {
+    rules.add(new Rule( json ->
+    {
+      Object value = json.getValue(field);
+
+      return !(value instanceof String text) || text.length() > maxLength;
+    },message));
+
+    return this;
+  }
+
     public PayloadValidator validPortIfPresent(String field, String message)
     {
         rules.add(new Rule(json ->

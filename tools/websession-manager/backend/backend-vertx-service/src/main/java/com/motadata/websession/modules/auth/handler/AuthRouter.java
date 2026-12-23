@@ -28,6 +28,8 @@ public class AuthRouter
 
         router.post("/logout").handler(authHandler::handleLogout);
 
+        router.post("/refresh").handler(authHandler::handleRefresh);
+
         router.get("/me").handler(sessionAuthMiddleware).handler(authHandler::handleMe);
 
         return router;

@@ -596,3 +596,200 @@
 2026/12/22 15:37:13 Go Engine Started....
 2026/12/22 15:37:14 Got session frame type: open
 2026/12/22 15:37:35 Got session frame type: input
+2026/12/22 16:18:23 Closing Session by unblocking shell reading: b47b55ae-520a-4939-9b8a-67f6006ef77a
+2026/12/22 16:18:23 Got session frame type: close
+2026/12/22 16:18:23 Entering close method to clear session : b47b55ae-520a-4939-9b8a-67f6006ef77a
+2026/12/22 16:18:28 idle for 5s - exiting
+2026/12/22 20:25:21 Go Engine Started....
+2026/12/22 20:25:21 Got session frame type: open
+2026/12/22 20:25:21 Got session frame type: resize
+2026/12/22 20:25:24 Got session frame type: input
+2026/12/22 20:25:24 Got session frame type: input
+2026/12/22 20:25:24 Got session frame type: input
+2026/12/22 20:25:25 Got session frame type: input
+2026/12/22 20:25:26 Got session frame type: input
+2026/12/22 20:25:26 Closing Session by unblocking shell reading: 1ea810d0-888c-441f-8cba-d5009c7e0fda
+2026/12/22 20:25:26 Got session frame type: close
+2026/12/22 20:25:26 Entering close method to clear session : 1ea810d0-888c-441f-8cba-d5009c7e0fda
+2026/12/22 20:25:31 idle for 5s - exiting
+2026/12/22 20:30:10 Go Engine Started....
+2026/12/22 20:30:10 Got session frame type: open
+2026/12/22 20:30:10 Got session frame type: resize
+2026/12/22 20:30:16 Got session frame type: open
+2026/12/22 20:30:16 Got session frame type: resize
+2026/12/22 20:30:19 Got session frame type: resize
+2026/12/22 20:30:32 Got session frame type: resize
+2026/12/22 20:30:37 Got session frame type: resize
+2026/12/22 20:30:40 Got session frame type: resize
+2026/12/22 20:30:43 Got session frame type: input
+2026/12/22 20:30:43 Got session frame type: input
+2026/12/22 20:30:43 Got session frame type: input
+2026/12/22 20:30:44 Got session frame type: input
+2026/12/22 20:30:44 Got session frame type: input
+2026/12/22 20:30:44 Closing Session by unblocking shell reading: 706027d4-1f0e-4d65-b498-b9e17ba6e86c
+2026/12/22 20:30:44 Got session frame type: close
+2026/12/22 20:30:44 Entering close method to clear session : 706027d4-1f0e-4d65-b498-b9e17ba6e86c
+2026/12/22 20:30:46 Got session frame type: resize
+2026/12/22 20:30:48 Got session frame type: input
+2026/12/22 20:30:48 Got session frame type: input
+2026/12/22 20:30:48 Got session frame type: input
+2026/12/22 20:30:49 Got session frame type: input
+2026/12/22 20:30:49 Got session frame type: input
+2026/12/22 20:30:49 Got session frame type: input
+2026/12/22 20:30:50 Got session frame type: input
+2026/12/22 20:30:50 Got session frame type: input
+2026/12/22 20:30:50 Got session frame type: input
+2026/12/22 20:30:52 Got session frame type: resize
+2026/12/22 20:30:54 Got session frame type: close
+2026/12/22 20:30:54 Entering close method to clear session : c4ba13c9-57bb-41c8-b4f0-f24fdae83c7d
+2026/12/22 20:30:54 Closing session explicitly : c4ba13c9-57bb-41c8-b4f0-f24fdae83c7d
+2026/12/22 20:30:54 Closing Session by unblocking shell reading: c4ba13c9-57bb-41c8-b4f0-f24fdae83c7d
+2026/12/22 20:31:00 idle for 5s - exiting
+2026/12/22 21:29:20 Go Engine Started....
+2026/12/22 21:29:20 Got session frame type: open
+2026/12/22 21:29:20 Got session frame type: resize
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:22 Got session frame type: input
+2026/12/22 21:29:24 Got session frame type: input
+2026/12/22 21:29:24 Got session frame type: input
+2026/12/22 21:29:25 Got session frame type: input
+2026/12/22 21:29:25 Got session frame type: input
+2026/12/22 21:29:25 Got session frame type: input
+2026/12/22 21:29:25 Got session frame type: input
+2026/12/22 21:29:26 Got session frame type: input
+2026/12/22 21:29:26 Closing Session by unblocking shell reading: 20f59eae-2e03-401a-a719-c898e1d383c9
+2026/12/22 21:29:26 Got session frame type: close
+2026/12/22 21:29:26 Entering close method to clear session : 20f59eae-2e03-401a-a719-c898e1d383c9
+2026/12/22 21:29:31 idle for 5s - exiting
+2026/12/22 21:29:46 Go Engine Started....
+2026/12/22 21:29:46 Got session frame type: open
+2026/12/22 21:30:33 Got session frame type: close
+2026/12/22 21:30:33 Entering close method to clear session : 14c184d4-fa8d-47ff-8a92-3e9980a16cc4
+2026/12/22 21:30:33 Closing session explicitly : 14c184d4-fa8d-47ff-8a92-3e9980a16cc4
+2026/12/22 21:30:33 Closing Session by unblocking shell reading: 14c184d4-fa8d-47ff-8a92-3e9980a16cc4
+2026/12/22 21:30:38 idle for 5s - exiting
+2026/12/22 21:30:44 Go Engine Started....
+2026/12/22 21:30:44 Got session frame type: open
+2026/12/22 21:30:44 Got session frame type: resize
+2026/12/22 21:30:48 Got session frame type: input
+2026/12/22 21:30:48 Got session frame type: input
+2026/12/22 21:30:48 Got session frame type: input
+2026/12/22 21:30:50 Got session frame type: close
+2026/12/22 21:30:50 Entering close method to clear session : e34a220e-8a5b-432e-9706-78a18169894b
+2026/12/22 21:30:50 Closing session explicitly : e34a220e-8a5b-432e-9706-78a18169894b
+2026/12/22 21:30:50 Closing Session by unblocking shell reading: e34a220e-8a5b-432e-9706-78a18169894b
+2026/12/22 21:30:56 idle for 5s - exiting
+2026/12/22 21:31:35 Go Engine Started....
+2026/12/22 21:31:35 Got session frame type: open
+2026/12/22 21:31:49 Got session frame type: open
+2026/12/22 21:31:49 Got session frame type: resize
+2026/12/22 21:31:52 Got session frame type: close
+2026/12/22 21:31:52 Entering close method to clear session : 06dcbaa7-3a7b-4305-8010-a2ea25b584b9
+2026/12/22 21:31:52 Closing session explicitly : 06dcbaa7-3a7b-4305-8010-a2ea25b584b9
+2026/12/22 21:31:52 Closing Session by unblocking shell reading: 06dcbaa7-3a7b-4305-8010-a2ea25b584b9
+2026/12/22 21:31:52 Got session frame type: resize
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:31:54 Got session frame type: input
+2026/12/22 21:32:01 Got session frame type: open
+2026/12/22 21:32:01 Got session frame type: resize
+2026/12/22 21:32:03 Go Engine Started....
+2026/12/22 21:32:03 Got session frame type: open
+2026/12/22 21:32:04 Got session frame type: resize
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:08 Got session frame type: input
+2026/12/22 21:32:09 Got session frame type: input
+2026/12/22 21:32:10 Got session frame type: input
+2026/12/22 21:32:10 Got session frame type: input
+2026/12/22 21:32:10 Got session frame type: input
+2026/12/22 21:32:11 Got session frame type: input
+2026/12/22 21:32:11 Closing Session by unblocking shell reading: 7a791952-8223-4987-b257-2f35a1053f04
+2026/12/22 21:32:11 Got session frame type: close
+2026/12/22 21:32:11 Entering close method to clear session : 7a791952-8223-4987-b257-2f35a1053f04
+2026/12/22 21:32:16 idle for 5s - exiting
+2026/12/22 21:32:21 Got session frame type: resize
+2026/12/22 21:32:22 Got session frame type: close
+2026/12/22 21:32:22 Entering close method to clear session : 9130cd15-98be-4c89-afd0-3930951b92d7
+2026/12/22 21:32:22 Closing session explicitly : 9130cd15-98be-4c89-afd0-3930951b92d7
+2026/12/22 21:32:22 Closing Session by unblocking shell reading: 9130cd15-98be-4c89-afd0-3930951b92d7
+2026/12/22 21:32:22 Got session frame type: resize
+2026/12/22 21:32:24 Got session frame type: close
+2026/12/22 21:32:24 Entering close method to clear session : 08413532-f39b-4237-9f9b-a3376013b226
+2026/12/22 21:32:24 Closing session explicitly : 08413532-f39b-4237-9f9b-a3376013b226
+2026/12/22 21:32:24 Closing Session by unblocking shell reading: 08413532-f39b-4237-9f9b-a3376013b226
+2026/12/22 21:32:29 idle for 5s - exiting
+2026/12/22 21:33:04 Go Engine Started....
+2026/12/22 21:33:04 Got session frame type: open
+2026/12/22 21:33:04 Got session frame type: resize
+2026/12/22 21:33:05 Got session frame type: close
+2026/12/22 21:33:05 Entering close method to clear session : 185da556-aac3-49de-8e10-36453d429834
+2026/12/22 21:33:05 Closing session explicitly : 185da556-aac3-49de-8e10-36453d429834
+2026/12/22 21:33:05 Closing Session by unblocking shell reading: 185da556-aac3-49de-8e10-36453d429834
+2026/12/22 21:33:10 Got session frame type: open
+2026/12/22 21:35:10 Got session frame type: close
+2026/12/22 21:35:10 Entering close method to clear session : 81701522-f999-43d6-93a0-90206d9c429c
+2026/12/22 21:35:10 Closing session explicitly : 81701522-f999-43d6-93a0-90206d9c429c
+2026/12/22 21:35:10 Closing Session by unblocking shell reading: 81701522-f999-43d6-93a0-90206d9c429c
+2026/12/22 21:35:16 idle for 5s - exiting
+2026/12/22 21:36:22 Go Engine Started....
+2026/12/22 21:36:22 Got session frame type: open
+2026/12/22 21:36:22 Got session frame type: resize
+2026/12/22 21:36:25 Got session frame type: close
+2026/12/22 21:36:25 Entering close method to clear session : 756d811d-6ca4-404e-b3e1-eb908f22b3d8
+2026/12/22 21:36:25 Closing session explicitly : 756d811d-6ca4-404e-b3e1-eb908f22b3d8
+2026/12/22 21:36:25 Closing Session by unblocking shell reading: 756d811d-6ca4-404e-b3e1-eb908f22b3d8
+2026/12/22 21:36:27 Got session frame type: open
+2026/12/22 21:36:28 Got session frame type: resize
+2026/12/22 21:36:30 Got session frame type: close
+2026/12/22 21:36:30 Entering close method to clear session : 2ceee3c6-5010-4a6b-8978-0d897d5715df
+2026/12/22 21:36:30 Closing session explicitly : 2ceee3c6-5010-4a6b-8978-0d897d5715df
+2026/12/22 21:36:30 Closing Session by unblocking shell reading: 2ceee3c6-5010-4a6b-8978-0d897d5715df
+2026/12/22 21:36:33 Got session frame type: open
+2026/12/22 21:36:33 Got session frame type: resize
+2026/12/22 21:36:35 Got session frame type: open
+2026/12/22 21:36:35 Got session frame type: resize
+2026/12/22 21:36:37 Got session frame type: close
+2026/12/22 21:36:37 Entering close method to clear session : 49133b43-d72e-40cf-843a-19f977534c78
+2026/12/22 21:36:37 Closing session explicitly : 49133b43-d72e-40cf-843a-19f977534c78
+2026/12/22 21:36:37 Closing Session by unblocking shell reading: 49133b43-d72e-40cf-843a-19f977534c78
+2026/12/22 21:36:37 Got session frame type: close
+2026/12/22 21:36:37 Entering close method to clear session : a3721a60-ef7c-49bf-a509-17bff2017a4b
+2026/12/22 21:36:37 Closing session explicitly : a3721a60-ef7c-49bf-a509-17bff2017a4b
+2026/12/22 21:36:37 Closing Session by unblocking shell reading: a3721a60-ef7c-49bf-a509-17bff2017a4b
+2026/12/22 21:36:42 idle for 5s - exiting
+2026/12/23 10:38:55 Go Engine Started....
+2026/12/23 10:38:55 Got session frame type: open
+2026/12/23 10:39:32 Got session frame type: close
+2026/12/23 10:39:32 Entering close method to clear session : s1
+2026/12/23 10:39:32 Closing session explicitly : s1
+2026/12/23 10:39:32 Closing Session by unblocking shell reading: s1
+2026/12/23 10:39:38 idle for 5s - exiting
+2026/12/23 10:40:27 Go Engine Started....
+2026/12/23 10:40:27 Got session frame type: open
+2026/12/23 10:40:36 idle for 5s - exiting
+2026/12/23 10:51:45 Go Engine Started....
+2026/12/23 10:51:45 Got session frame type: open
+2026/12/23 10:51:54 idle for 5s - exiting
+2026/12/23 10:55:20 Go Engine Started....
+2026/12/23 10:55:21 Got session frame type: open
+2026/12/23 10:55:29 idle for 5s - exiting
+2026/12/23 11:22:49 Go Engine Started....
+2026/12/23 11:22:49 Got session frame type: open
+2026/12/23 11:22:59 Got session frame type: close
+2026/12/23 11:22:59 Entering close method to clear session : dcb2d74e-cf82-4e4c-8ee5-99e162023d70
+2026/12/23 11:22:59 Closing session explicitly : dcb2d74e-cf82-4e4c-8ee5-99e162023d70
+2026/12/23 11:22:59 Closing Session by unblocking shell reading: dcb2d74e-cf82-4e4c-8ee5-99e162023d70
+2026/12/23 11:23:05 idle for 5s - exiting
+2026/12/23 11:23:08 Go Engine Started....
+2026/12/23 11:23:08 Got session frame type: open

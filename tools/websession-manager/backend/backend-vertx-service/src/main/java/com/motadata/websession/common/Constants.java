@@ -33,6 +33,20 @@ public final class Constants
 
     public static final String ENV_ENGINE_BINARY_PATH = "ENGINE_BINARY_PATH";
 
+    public static final String ENV_REFRESH_TOKEN_TTL_DAYS =
+    "REFRESH_TOKEN_TTL_DAYS";
+
+
+    //Refresh Token
+
+    public static final String REFRESH_COOKIE_NAME =
+    "WEBSESSION_REFRESH";
+
+    public static final String REFRESH_TOKEN =
+    "refresh.token";
+
+    public static final int REFRESH_TOKEN_BYTES = 32;
+
     // ---------------- Defaults ----------------
 
     public static final int DEFAULT_HTTP_PORT = 8889;
@@ -54,6 +68,8 @@ public final class Constants
     public static final int DEFAULT_SSH_PORT = 22;
 
     public static final int MIN_PASSWORD_LENGTH = 8;
+
+    public static final int DEFAULT_REFRESH_TOKEN_TTL_DAYS = 7;
 
     // ---------------- HTTP ----------------
 

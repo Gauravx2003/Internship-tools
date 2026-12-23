@@ -8,7 +8,9 @@ import com.motadata.websession.http.AppRouter;
 import com.motadata.websession.middleware.SessionAuthMiddleware;
 import com.motadata.websession.modules.auth.handler.AuthHandler;
 import com.motadata.websession.modules.auth.handler.AuthRouter;
+import com.motadata.websession.modules.auth.repository.PgRefreshTokenRepository;
 import com.motadata.websession.modules.auth.repository.PgUserRepository;
+import com.motadata.websession.modules.auth.repository.RefreshTokenRepository;
 import com.motadata.websession.modules.auth.repository.UserRepository;
 import com.motadata.websession.modules.auth.service.AuthService;
 import com.motadata.websession.modules.auth.service.AuthServiceImpl;
@@ -117,9 +119,10 @@ public class GatewayVerticle extends VerticleBase
     UserRepository userRepository = new PgUserRepository(dbPool);
     CredentialRepository credentialRepository = new PgCredentialRepository(dbPool);
     HostRepository hostRepository = new PgHostRepository(dbPool);
+    RefreshTokenRepository refreshTokenRepository = new PgRefreshTokenRepository(dbPool);
 
     // Services
-    this.authService = new AuthServiceImpl(vertx, userRepository, config);
+    this.authService = new AuthServiceImpl(vertx, userRepository,refreshTokenRepository, config);
     this.credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
     this.hostService = new HostServiceImpl(hostRepository, credentialService);
     KeyService keyService = new KeyServiceImpl(vertx, credentialService);

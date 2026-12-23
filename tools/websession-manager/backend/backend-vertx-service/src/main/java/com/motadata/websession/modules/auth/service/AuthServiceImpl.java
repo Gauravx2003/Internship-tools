@@ -3,8 +3,10 @@ package com.motadata.websession.modules.auth.service;
 import com.motadata.websession.common.Constants;
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.common.error.ErrorCodes;
+import com.motadata.websession.common.util.TokenUtil;
 import com.motadata.websession.common.validator.PayloadValidator;
 import com.motadata.websession.config.AppConfig;
+import com.motadata.websession.modules.auth.repository.RefreshTokenRepository;
 import com.motadata.websession.modules.auth.repository.UserRepository;
 import com.motadata.websession.modules.crypto.PasswordHasher;
 import io.vertx.core.Future;
@@ -15,6 +17,8 @@ import io.vertx.ext.auth.PubSecKeyOptions;
 import io.vertx.ext.auth.authentication.TokenCredentials;
 import io.vertx.ext.auth.jwt.JWTAuth;
 import io.vertx.ext.auth.jwt.JWTAuthOptions;
+
+import java.time.OffsetDateTime;
 
 public class AuthServiceImpl implements AuthService
 {
@@ -27,12 +31,20 @@ public class AuthServiceImpl implements AuthService
 
   private final JWTOptions jwtOptions;
 
-  public AuthServiceImpl(Vertx vertx, UserRepository userRepository, AppConfig config)
+  private final RefreshTokenRepository refreshTokenRepository;
+
+  private final int refreshTokenTtlDays;
+
+  public AuthServiceImpl(Vertx vertx, UserRepository userRepository, RefreshTokenRepository refreshTokenRepository, AppConfig config)
   {
 
     this.vertx = vertx;
 
     this.userRepository = userRepository;
+
+    this.refreshTokenRepository = refreshTokenRepository;
+
+    this.refreshTokenTtlDays = config.getRefreshTokenTtlDays();
 
     PubSecKeyOptions signingKey = new PubSecKeyOptions()
       .setAlgorithm(Constants.JWT_ALGORITHM)
@@ -51,6 +63,7 @@ public class AuthServiceImpl implements AuthService
 
     return PayloadValidator.of(payload)
       .requireNonEmpty(Constants.USERNAME, "Username is required")
+      .requireMaxLength(Constants.USERNAME,64,"Username must be upto 64 character Long")
       .requireMinLength(Constants.PASSWORD, Constants.MIN_PASSWORD_LENGTH, "Password must be at least " + Constants.MIN_PASSWORD_LENGTH + " characters")
       .validate()
       .compose(valid -> vertx.executeBlocking(() -> PasswordHasher.hash(payload.getString(Constants.PASSWORD)), false))
@@ -76,9 +89,71 @@ public class AuthServiceImpl implements AuthService
 
         return verifyPassword(payload.getString(Constants.PASSWORD), existingUser.get());
       })
-      .map(user -> new JsonObject()
+      .compose(this::issueTokens);
+  }
+
+  @Override
+  public Future<Void> logout(String refreshToken)
+  {
+    if (refreshToken == null || refreshToken.isBlank())
+    {
+      return Future.succeededFuture();
+    }
+
+    return refreshTokenRepository.revoke(
+      TokenUtil.hashToken(refreshToken)
+    );
+  }
+
+  @Override
+  public Future<JsonObject> refresh(String refreshToken)
+  {
+    if(refreshToken==null || refreshToken.isEmpty())
+    {
+      return Future.failedFuture(invalidRefrehToken());
+    }
+
+    String oldTokenHash = TokenUtil.hashToken(refreshToken);
+
+    String newRefreshToken = TokenUtil.generateRefreshToken();
+
+    String newRefreshTokenHash = TokenUtil.hashToken(newRefreshToken);
+
+    return refreshTokenRepository.rotate(oldTokenHash,newRefreshTokenHash)
+      .compose(result->{
+        if(result.isEmpty())
+        {
+          return Future.failedFuture(invalidRefrehToken());
+        }
+
+        JsonObject user = result.get();
+
+        return Future.succeededFuture(
+          new JsonObject()
+          .put(Constants.USER, toPublicUser(user))
+            .put(Constants.ACCESS_TOKEN, generateAccessToken(user))
+            .put(Constants.REFRESH_TOKEN, newRefreshTokenHash)
+            .put("expires.at",user.getString("expires.at"))
+        );
+      });
+  }
+
+  private Future<JsonObject> issueTokens(JsonObject user)
+  {
+    String accessToken = generateAccessToken(user);
+
+    String refreshToken = TokenUtil.generateRefreshToken();
+
+    String tokenHash = TokenUtil.hashToken(refreshToken);
+
+    OffsetDateTime expiresAt  = OffsetDateTime.now().plusDays(refreshTokenTtlDays);
+
+    return refreshTokenRepository.create(user.getLong(Constants.ID),tokenHash,expiresAt)
+      .map(v->new JsonObject()
         .put(Constants.USER, toPublicUser(user))
-        .put(Constants.ACCESS_TOKEN, generateAccessToken(user)));
+        .put(Constants.ACCESS_TOKEN, accessToken)
+          .put(Constants.REFRESH_TOKEN,refreshToken)
+        .put("expires.at",expiresAt.toString()));
   }
 
   @Override
@@ -158,5 +233,11 @@ public class AuthServiceImpl implements AuthService
   {
 
     return new ApiException(401, ErrorCodes.INVALID_CREDENTIALS, "Invalid username or password");
+  }
+
+  private static ApiException invalidRefrehToken()
+  {
+
+    return new ApiException(401, ErrorCodes.UNAUTHORIZED, "Refresh Token Expired");
   }
 }

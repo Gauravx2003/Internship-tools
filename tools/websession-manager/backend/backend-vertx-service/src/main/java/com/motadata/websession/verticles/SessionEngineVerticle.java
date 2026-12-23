@@ -91,6 +91,7 @@ public class SessionEngineVerticle extends VerticleBase
         {
 
           removeSession(sessionId,process);
+          message.fail(500, err.getMessage());
 
         });
 
@@ -122,7 +123,7 @@ public class SessionEngineVerticle extends VerticleBase
 
     switch (type)
     {
-      case "input" -> frame.put("data", Base64.getEncoder().encodeToString(body.getString("data").getBytes(StandardCharsets.UTF_8)));
+      case "input" -> frame.put("data", body.getString("data"));
 
       case "resize" -> frame.put("cols", body.getInteger("cols")).put("rows", body.getInteger("rows"));
 

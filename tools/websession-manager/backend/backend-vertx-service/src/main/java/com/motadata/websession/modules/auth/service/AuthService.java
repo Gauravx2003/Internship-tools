@@ -1,6 +1,7 @@
 package com.motadata.websession.modules.auth.service;
 
 import io.vertx.core.Future;
+import io.vertx.core.json.Json;
 import io.vertx.core.json.JsonObject;
 
 public interface AuthService
@@ -20,4 +21,8 @@ public interface AuthService
      * Verifies the access token (signature and expiry) and returns the user it belongs to.
      */
     Future<JsonObject> authenticate(String accessToken);
+
+    Future<JsonObject> refresh(String refreshToken);
+
+  Future<Void> logout(String refreshToken);
 }

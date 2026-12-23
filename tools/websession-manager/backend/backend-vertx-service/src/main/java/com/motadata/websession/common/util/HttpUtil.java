@@ -26,16 +26,6 @@ public final class HttpUtil
     }
 
     /**
-     * Sends the result of the future as JSON, or hands the failure to the central error handler.
-     */
-    public static <T> void respond(RoutingContext ctx, int statusCode, Future<T> future)
-    {
-        future
-            .onSuccess(result -> sendJson(ctx, statusCode, result))
-            .onFailure(ctx::fail);
-    }
-
-    /**
      * Returns the request body as JSON, or null when it is missing or not a JSON object.
      */
     public static JsonObject bodyAsJson(RoutingContext ctx)
