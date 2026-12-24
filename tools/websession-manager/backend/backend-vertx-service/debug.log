@@ -854,3 +854,12 @@
 2026/12/23 18:11:26 Closing session explicitly : 7ef0a970-ab26-487f-8a14-ce58c373b788
 2026/12/23 18:11:26 Closing Session by unblocking shell reading: 7ef0a970-ab26-487f-8a14-ce58c373b788
 2026/12/23 18:11:31 idle for 5s - exiting
+2026/12/24 12:12:36 Go Engine Started....
+2026/12/24 12:12:37 Got session frame type: open
+2026/12/24 12:28:06 Got session frame type: input
+2026/12/24 12:28:16 Got session frame type: input
+2026/12/24 12:29:29 Got session frame type: close
+2026/12/24 12:29:29 Entering close method to clear session : s1
+2026/12/24 12:29:29 Closing session explicitly : s1
+2026/12/24 12:29:29 Closing Session by unblocking shell reading: s1
+2026/12/24 12:29:35 idle for 5s - exiting

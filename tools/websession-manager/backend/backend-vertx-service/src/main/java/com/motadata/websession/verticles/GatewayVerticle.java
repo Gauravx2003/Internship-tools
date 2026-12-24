@@ -70,11 +70,11 @@ public class GatewayVerticle extends VerticleBase
 
     Router appRouter = createAppRouter(config);
 
-    //setupWebSocketHandler(appRouter);
+    setUpWebSocketHandler(appRouter);
 
     return vertx.createHttpServer(new HttpServerOptions()
         .setMaxWebSocketFrameSize(64 * 1024))
-      .webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
+      //.webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
       .requestHandler(appRouter)
       .listen(config.getHttpPort())
       .onSuccess(server ->
@@ -144,6 +144,20 @@ public class GatewayVerticle extends VerticleBase
 
     return AppRouter.create(vertx, authRouter, hostRouter, credentialRouter, keyRouter);
   }
+
+  private void setUpWebSocketHandler(Router router)
+  {
+    router.get("/ws/terminal/:sessionId").handler(ctx ->{
+
+      String sessionId = ctx.pathParam("sessionId");
+
+      ctx.request().toWebSocket()
+        .onSuccess(ws->handleTerminalWebSocket(1L,sessionId,ws))
+        .onFailure(ctx::fail);
+
+    });
+  }
+
 
   private void handleWebSocketHandshake(ServerWebSocketHandshake handshake)
   {
@@ -255,43 +269,43 @@ public class GatewayVerticle extends VerticleBase
         switch (json.getString("type", ""))
         {
 
-//          case "open" -> {
-//            vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
-//              .put("sessionId", sessionId)
-//              .put("host", json.getString("host"))
-//              .put("port", json.getInteger("port", 22))
-//              .put("username", json.getString("username"))
-//              .put("password", json.getString("password"))
-//              .put("cols", json.getInteger("cols", 80))
-//              .put("rows", json.getInteger("rows", 24)))
-//            .onFailure(err -> ws.writeTextMessage(new JsonObject()
-//              .put("type", "error")
-//              .put("sessionId", sessionId)
-//              .put("message", String.valueOf(err.getMessage()))
-//              .encode()));
-//          }
-
           case "open" -> {
-
-            Future.succeededFuture(json)
-              .compose(request -> resolveConnection(userId, request)
-                .compose(connection->{
-
-                  return vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection);
-
-                })
-                .onFailure(err->{
-
-                  ws.writeTextMessage(new JsonObject()
-                    .put("type","error")
-                    .put("sessionId",sessionId)
-                    .put("message",err.getMessage())
-                    .encode());
-
-                })
-              );
-
+            vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, new JsonObject()
+              .put("sessionId", sessionId)
+              .put("host", json.getString("host"))
+              .put("port", json.getInteger("port", 22))
+              .put("username", json.getString("username"))
+              .put("password", json.getString("password"))
+              .put("cols", json.getInteger("cols", 80))
+              .put("rows", json.getInteger("rows", 24)))
+            .onFailure(err -> ws.writeTextMessage(new JsonObject()
+              .put("type", "error")
+              .put("sessionId", sessionId)
+              .put("message", String.valueOf(err.getMessage()))
+              .encode()));
           }
+
+//          case "open" -> {
+//
+//            Future.succeededFuture(json)
+//              .compose(request -> resolveConnection(userId, request)
+//                .compose(connection->{
+//
+//                  return vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection);
+//
+//                })
+//                .onFailure(err->{
+//
+//                  ws.writeTextMessage(new JsonObject()
+//                    .put("type","error")
+//                    .put("sessionId",sessionId)
+//                    .put("message",err.getMessage())
+//                    .encode());
+//
+//                })
+//              );
+//
+//          }
 
           case "input" -> vertx.eventBus().send(EventBusAddresses.ENGINE_INPUT, json);
 

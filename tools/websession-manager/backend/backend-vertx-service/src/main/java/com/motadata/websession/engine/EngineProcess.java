@@ -8,6 +8,8 @@ import io.vertx.core.json.JsonObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -21,6 +23,7 @@ public class EngineProcess
   private final Process process;
 
   private final BufferedWriter goStdin;
+
 
   // Touched by the event loop and by the reader thread, hence a concurrent set
   public final Set<String> sessions = ConcurrentHashMap.newKeySet();
