@@ -7,9 +7,11 @@ import com.motadata.websession.modules.credentials.handler.CredentialRouter;
 import com.motadata.websession.modules.hosts.handler.HostRouter;
 import com.motadata.websession.modules.keys.handler.KeyRouter;
 import io.vertx.core.Vertx;
+import io.vertx.core.http.HttpMethod;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.handler.BodyHandler;
+import io.vertx.ext.web.handler.CorsHandler;
 
 import java.time.Instant;
 
@@ -25,6 +27,20 @@ public class AppRouter {
         KeyRouter keyRouter) {
 
         Router router = Router.router(vertx);
+
+      router.route().handler(
+        CorsHandler.create()
+          .addOrigin("http://localhost:5174")
+          .allowedMethod(HttpMethod.GET)
+          .allowedMethod(HttpMethod.POST)
+          .allowedMethod(HttpMethod.PUT)
+          .allowedMethod(HttpMethod.PATCH)
+          .allowedMethod(HttpMethod.DELETE)
+          .allowedMethod(HttpMethod.OPTIONS)
+          .allowedHeader("Content-Type")
+          .allowedHeader("Authorization")
+          .allowCredentials(true)
+      );
 
         // Global Middlewares
         router.route().handler(new RequestIdMiddleware());
