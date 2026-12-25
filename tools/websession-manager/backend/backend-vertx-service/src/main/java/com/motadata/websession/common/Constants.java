@@ -124,6 +124,8 @@ public final class Constants
 
   public static final String UPDATED_AT = "updated.at";
 
+  public static final String EXPIRES_AT = "expires.at";
+
   // ---------------- Credential JSON keys ----------------
 
   public static final String SECRET = "secret";

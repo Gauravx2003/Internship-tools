@@ -125,7 +125,7 @@ public class AuthHandler
 
     OffsetDateTime refreshExpiry =
       OffsetDateTime.parse(
-        result.getString("expires.at")
+        result.getString(Constants.EXPIRES_AT)
       );
 
     long refreshMaxAge = Math.max(
@@ -153,7 +153,7 @@ public class AuthHandler
     JsonObject response = result.copy();
 
     response.remove(Constants.REFRESH_TOKEN);
-    response.remove("expires.at");
+    response.remove(Constants.EXPIRES_AT);
 
     ctx.response().putHeader(
       "Cache-Control", "no-store"

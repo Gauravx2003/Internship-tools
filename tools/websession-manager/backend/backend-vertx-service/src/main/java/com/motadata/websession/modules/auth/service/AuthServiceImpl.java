@@ -133,7 +133,7 @@ public class AuthServiceImpl implements AuthService
           .put(Constants.USER, toPublicUser(user))
             .put(Constants.ACCESS_TOKEN, generateAccessToken(user))
             .put(Constants.REFRESH_TOKEN, newRefreshTokenHash)
-            .put("expires.at",user.getString("expires.at"))
+            .put(Constants.EXPIRES_AT,user.getString(Constants.EXPIRES_AT))
         );
       });
   }
@@ -153,7 +153,7 @@ public class AuthServiceImpl implements AuthService
         .put(Constants.USER, toPublicUser(user))
         .put(Constants.ACCESS_TOKEN, accessToken)
           .put(Constants.REFRESH_TOKEN,refreshToken)
-        .put("expires.at",expiresAt.toString()));
+        .put(Constants.EXPIRES_AT,expiresAt.toString()));
   }
 
   @Override
