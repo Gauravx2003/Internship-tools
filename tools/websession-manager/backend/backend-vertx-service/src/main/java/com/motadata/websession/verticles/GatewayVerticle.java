@@ -70,11 +70,11 @@ public class GatewayVerticle extends VerticleBase
 
     Router appRouter = createAppRouter(config);
 
-    setUpWebSocketHandler(appRouter);
+    //setUpWebSocketHandler(appRouter);
 
     return vertx.createHttpServer(new HttpServerOptions()
         .setMaxWebSocketFrameSize(64 * 1024))
-      //.webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
+      .webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
       .requestHandler(appRouter)
       .listen(config.getHttpPort())
       .onSuccess(server ->
@@ -145,18 +145,6 @@ public class GatewayVerticle extends VerticleBase
     return AppRouter.create(vertx, authRouter, hostRouter, credentialRouter, keyRouter);
   }
 
-  private void setUpWebSocketHandler(Router router)
-  {
-    router.get("/ws/terminal/:sessionId").handler(ctx ->{
-
-      String sessionId = ctx.pathParam("sessionId");
-
-      ctx.request().toWebSocket()
-        .onSuccess(ws->handleTerminalWebSocket(1L,sessionId,ws))
-        .onFailure(ctx::fail);
-
-    });
-  }
 
 
   private void handleWebSocketHandshake(ServerWebSocketHandshake handshake)
@@ -169,7 +157,7 @@ public class GatewayVerticle extends VerticleBase
 
        String origin = handshake.headers().get("Origin");
 
-       if(origin !=null && origin.equals(System.getenv("TERMINAL_ORIGIN")))
+       if(origin !=null && !origin.equals(System.getenv("ALLOWED_ORIGIN")))
        {
          handshake.reject(403);
          return;
