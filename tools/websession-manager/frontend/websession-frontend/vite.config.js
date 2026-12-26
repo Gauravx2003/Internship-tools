@@ -10,24 +10,13 @@ export default defineConfig({
     vue(),
     vueDevTools(),
   ],
+  server:{
+    port: 5174,
+    strictPort: true
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
-  server: {
-    port: 5174,
-    proxy: {
-      '/ws': {
-        target: 'ws://localhost:8889',
-        ws: true,
-      },
-      '/engine': {
-        target: 'http://localhost:8889',
-      },
-      '/api': {
-        target: 'http://localhost:8889',
-      },
     },
   },
 })

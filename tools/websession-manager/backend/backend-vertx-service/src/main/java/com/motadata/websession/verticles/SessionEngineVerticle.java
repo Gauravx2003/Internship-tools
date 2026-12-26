@@ -4,6 +4,7 @@ import com.motadata.websession.common.Constants;
 import com.motadata.websession.config.AppConfig;
 import com.motadata.websession.engine.EngineProcess;
 import com.motadata.websession.eventbus.EventBusAddresses;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.VerticleBase;
 import io.vertx.core.eventbus.Message;
@@ -20,6 +21,7 @@ import java.util.*;
  */
 public class SessionEngineVerticle extends VerticleBase
 {
+
   private AppConfig config;
 
   // Only touched on this verticle's event loop, so a plain list is enough
@@ -30,6 +32,7 @@ public class SessionEngineVerticle extends VerticleBase
   @Override
   public Future<?> start()
   {
+
     this.config = AppConfig.load();
 
     var eventBus = vertx.eventBus();
@@ -43,13 +46,13 @@ public class SessionEngineVerticle extends VerticleBase
     eventBus.<JsonObject>consumer(EventBusAddresses.ENGINE_CLOSE, message -> forward("close", message.body()));
 
 
-
     return Future.succeededFuture();
   }
 
   @Override
   public Future<?> stop()
   {
+
     pool.forEach(EngineProcess::shutdown);
 
     pool.clear();
@@ -59,6 +62,7 @@ public class SessionEngineVerticle extends VerticleBase
 
   private void handleOpen(Message<JsonObject> message)
   {
+
     JsonObject request = message.body();
 
     String sessionId = request.getString("sessionId");
@@ -78,7 +82,7 @@ public class SessionEngineVerticle extends VerticleBase
 
       registerSession(sessionId, process);
 
-      JsonObject frame = request.copy().put("type","open");
+      JsonObject frame = request.copy().put("type", "open");
 
       process.writeToGoProcess(frame)
         .onSuccess(res ->
@@ -90,21 +94,23 @@ public class SessionEngineVerticle extends VerticleBase
         }).onFailure(err ->
         {
 
-          removeSession(sessionId,process);
+          removeSession(sessionId, process);
           message.fail(500, err.getMessage());
 
         });
 
-    }
-    catch (Exception e)
+    } catch (Exception e)
     {
       message.fail(500, e.getMessage());
     }
   }
 
-  /** input / resize / close: find the process of the session and write the frame. */
+  /**
+   * input / resize / close: find the process of the session and write the frame.
+   */
   private void forward(String type, JsonObject body)
   {
+
     String sessionId = body.getString("sessionId");
 
     EngineProcess process = find(sessionId);
@@ -116,7 +122,7 @@ public class SessionEngineVerticle extends VerticleBase
 
     JsonObject frame = new JsonObject().put("type", type).put("sessionId", sessionId);
 
-    System.out.println("Sending Frame: "+frame);
+    System.out.println("Sending Frame: " + frame);
 
 //    String encodedData = Base64.getEncoder().encodeToString(body.getString("data").getBytes(StandardCharsets.UTF_8));
 //    System.out.println("Encoded Data: " + encodedData);
@@ -127,11 +133,13 @@ public class SessionEngineVerticle extends VerticleBase
 
       case "resize" -> frame.put("cols", body.getInteger("cols")).put("rows", body.getInteger("rows"));
 
-      default -> { }
+      default ->
+      {
+      }
     }
 
     process.writeToGoProcess(frame)
-      .onFailure(err->
+      .onFailure(err ->
       {
         System.err.println("[ENGINE] write failed for session " + sessionId + ": " + err.getMessage());
 
@@ -144,12 +152,17 @@ public class SessionEngineVerticle extends VerticleBase
 
   }
 
-  /** A live process with a free slot, otherwise a new one. */
+  /**
+   * A live process with a free slot, otherwise a new one.
+   */
   private EngineProcess pick() throws IOException
   {
+
     pool.removeIf(process -> !process.isAlive());
 
     int max = config.getEngineMaxSessionsPerProcess();
+
+    Context context = vertx.getOrCreateContext();
 
     for (EngineProcess process : pool)
     {
@@ -159,7 +172,10 @@ public class SessionEngineVerticle extends VerticleBase
       }
     }
 
-    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max);
+    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, (sessionId, process) ->
+      context.runOnContext(v ->
+        removeSession(sessionId, process)
+      ));
 
     pool.add(fresh);
 
@@ -169,25 +185,26 @@ public class SessionEngineVerticle extends VerticleBase
 
   private void registerSession(String sessionId, EngineProcess process)
   {
+
     process.sessions.add(sessionId);
 
     sessionToProcess.put(sessionId, process);
   }
 
-  private void removeSession(String sessionId,EngineProcess process)
+  private void removeSession(String sessionId, EngineProcess process)
   {
 
     process.sessions.remove(sessionId);
 
-    sessionToProcess.remove(sessionId,process);
+    sessionToProcess.remove(sessionId, process);
 
   }
 
   private EngineProcess find(String sessionId)
   {
+
     return sessionToProcess.get(sessionId);
   }
-
 
 
 }

@@ -132,7 +132,7 @@ public class AuthServiceImpl implements AuthService
           new JsonObject()
           .put(Constants.USER, toPublicUser(user))
             .put(Constants.ACCESS_TOKEN, generateAccessToken(user))
-            .put(Constants.REFRESH_TOKEN, newRefreshTokenHash)
+            .put(Constants.REFRESH_TOKEN, newRefreshToken)
             .put(Constants.EXPIRES_AT,user.getString(Constants.EXPIRES_AT))
         );
       });

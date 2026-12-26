@@ -86,7 +86,7 @@ public class PgRefreshTokenRepository implements RefreshTokenRepository
     return new JsonObject()
       .put(Constants.ID, row.getLong(Constants.ID))
       .put(Constants.USERNAME, row.getString(Constants.USERNAME))
-      .put(Constants.CREATED_AT, row.getLong(Constants.CREATED_AT))
-      .put(Constants.EXPIRES_AT,row.getOffsetDateTime("expires_at").toString());
+      .put(Constants.CREATED_AT, DbUtil.timestamp(row,"created_at"))
+      .put(Constants.EXPIRES_AT,DbUtil.timestamp(row,"expires_at"));
   }
 }

@@ -277,11 +277,7 @@ public class GatewayVerticle extends VerticleBase
 
             Future.succeededFuture(json)
               .compose(request -> resolveConnection(userId, request)
-                .compose(connection->{
-
-                  return vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection);
-
-                })
+                .compose(connection-> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection))
                 .onFailure(err->{
 
                   ws.writeTextMessage(new JsonObject()
