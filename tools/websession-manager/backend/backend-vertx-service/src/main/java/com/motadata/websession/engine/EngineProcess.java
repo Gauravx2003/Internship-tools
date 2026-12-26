@@ -12,12 +12,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 /**
  * One Go engine process, talking over stdin/stdout (one JSON frame per line).
  */
 public class EngineProcess
 {
+
   Vertx vertx;
 
   private final Process process;
@@ -28,8 +30,10 @@ public class EngineProcess
   // Touched by the event loop and by the reader thread, hence a concurrent set
   public final Set<String> sessions = ConcurrentHashMap.newKeySet();
 
+  private final BiConsumer<String, EngineProcess> onSessionClosed;
 
-  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions) throws IOException
+
+  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
   {
 
     File logFile = new File("debug.log");
@@ -37,7 +41,7 @@ public class EngineProcess
 
     System.out.println("Max Sessions are : " + maxSessions);
 
-    this.vertx =  vertx;
+    this.vertx = vertx;
 
     this.process = new ProcessBuilder(
       binaryPath,
@@ -47,6 +51,7 @@ public class EngineProcess
       .start();
 
     this.goStdin = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
+    this.onSessionClosed = onSessionClosed;
 
     Thread reader = new Thread(() -> readFromGoProcess(vertx), "engine-reader-" + process.pid());
 
@@ -55,41 +60,60 @@ public class EngineProcess
 
   }
 
-  /** Writes one frame as a single JSON line to Go's stdin. */
+  /**
+   * Writes one frame as a single JSON line to Go's stdin.
+   */
   public Future<Void> writeToGoProcess(JsonObject frame)
   {
 
-    return vertx.executeBlocking(()->{
+    return vertx.executeBlocking(() -> {
 
-      goStdin.write(frame.encode());
-      goStdin.write("\n");
-      goStdin.flush();
+        goStdin.write(frame.encode());
+        goStdin.write("\n");
+        goStdin.flush();
 
-      return null;
-    }
+        return null;
+      }
     );
   }
 
   public boolean isAlive()
   {
+
     return process.isAlive();
   }
 
-  /** Closing stdin gives Go an EOF, and it closes its sessions and exits by itself. */
+  /**
+   * Closing stdin gives Go an EOF, and it closes its sessions and exits by itself.
+   */
   public void shutdown()
   {
+
     try
     {
       goStdin.close();
-    }
-    catch (IOException ignored)
+    } catch (IOException ignored)
     {
     }
   }
 
-  /** Runs on the reader thread: Go's stdout -> the session's EventBus address. */
+  /* Cleanup for sessionToProcess Map
+   */
+
+  private void notifySessionClosed(String sessionId)
+  {
+    if (onSessionClosed != null)
+    {
+      onSessionClosed.accept(sessionId, this);
+    }
+  }
+
+  /**
+   * Runs on the reader thread: Go's stdout -> the session's EventBus address.
+   */
   private void readFromGoProcess(Vertx vertx)
   {
+
     try (var reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8)))
     {
       String line;
@@ -102,8 +126,7 @@ public class EngineProcess
         try
         {
           frame = new JsonObject(line);
-        }
-        catch (Exception e)
+        } catch (Exception e)
         {
           continue;
         }
@@ -119,11 +142,10 @@ public class EngineProcess
 
         if ("closed".equals(frame.getString("type")))
         {
-          sessions.remove(sessionId);
+          notifySessionClosed(sessionId);
         }
       }
-    }
-    catch (IOException ignored)
+    } catch (IOException ignored)
     {
     }
 
@@ -134,8 +156,10 @@ public class EngineProcess
         .put("type", "closed")
         .put("sessionId", sessionId)
         .put("message", "engine stopped"));
+
+      notifySessionClosed(sessionId);
     }
 
-    sessions.clear();
+
   }
 }

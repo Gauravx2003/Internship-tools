@@ -1,6 +1,13 @@
 <script setup>
 import AppSidebar from '../components/AppSidebar.vue'
 import AppHeader from '../components/AppHeader.vue'
+import { onBeforeUnmount } from 'vue'
+
+import { terminalStore } from '../stores/terminal'
+
+onBeforeUnmount(() => {
+  terminalStore.clearSessions()
+})
 </script>
 
 <template>
@@ -11,7 +18,11 @@ import AppHeader from '../components/AppHeader.vue'
       <AppHeader />
 
       <main class="app-content">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <KeepAlive include="TerminalView">
+            <component :is="Component" />
+          </KeepAlive>
+        </RouterView>
       </main>
     </div>
   </div>
@@ -32,7 +43,7 @@ import AppHeader from '../components/AppHeader.vue'
 
 .app-content {
   flex: 1;
-  padding: 24px;
+  padding: var(--content-padding);
   overflow: auto;
 }
 </style>

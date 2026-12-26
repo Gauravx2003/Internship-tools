@@ -1,13 +1,13 @@
-import {ref,computed} from "vue";
-import * as authApi from "../api/auth.js"
+import { ref, computed } from 'vue'
+import * as authApi from '../api/auth.js'
 
 const currentUser = ref(null)
 const initialized = ref(false)
 
-const isAuthenticated = computed(()=> currentUser.value!==null)
+const isAuthenticated = computed(() => currentUser.value !== null)
 
-async function login(username, password){
-  await authApi.login(username,password)
+async function login(username, password) {
+  await authApi.login(username, password)
 
   await loadCurrentUser()
 }
@@ -18,37 +18,37 @@ function clearSession() {
   initialized.value = true
 }
 
-async function loadCurrentUser(){
+async function loadCurrentUser() {
   const data = await authApi.getCurrentUser()
 
   currentUser.value = data.user
 }
 
-async function logout(){
+async function logout() {
   await authApi.logout()
 
   clearSession()
 }
 
-async function initialize(){
-  if(initialized.value){
+async function initialize() {
+  if (initialized.value) {
     return
   }
 
-  try{
+  try {
     await loadCurrentUser()
-  }catch (err){
-    if(err.response?.status !== 401){
+  } catch (err) {
+    if (err.response?.status !== 401) {
       throw err
     }
 
-    currentUser.value=null
+    currentUser.value = null
   }
 
   initialized.value = true
 }
 
-export const authStore={
+export const authStore = {
   currentUser,
   isAuthenticated,
   initialized,
@@ -56,6 +56,5 @@ export const authStore={
   login,
   logout,
   loadCurrentUser,
-  clearSession
+  clearSession,
 }
-

@@ -1,9 +1,9 @@
 import { createApp } from 'vue'
 import App from './App.vue'
-import router from "@/router/index.js";
+import router from '@/router/index.js'
 
-import {authStore} from "@/stores/auth.js";
-import {setSessionExpiredHandler} from "@/api/client.js";
+import { authStore } from '@/stores/auth.js'
+import { setSessionExpiredHandler } from '@/api/client.js'
 
 import './assets/main.css'
 
@@ -19,6 +19,4 @@ const app = createApp(App)
 
 app.use(router)
 
-app.mount("#app")
-
-
+app.mount('#app')

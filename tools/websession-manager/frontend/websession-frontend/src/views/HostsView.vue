@@ -1,8 +1,13 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { getHosts, createHost,updateHost,deleteHost,getHost } from '../api/hosts'
+import { ref, onMounted, computed } from 'vue'
+import { getHosts, createHost, updateHost, deleteHost, getHost } from '../api/hosts'
 import { getCredentials } from '../api/credentials'
-import HostForm from "@/components/HostForm.vue";
+import HostForm from '@/components/HostForm.vue'
+import PageHeading from '../components/common/PageHeading.vue'
+import EmptyState from '../components/common/EmptyState.vue'
+import LoadingState from '../components/common/LoadingState.vue'
+import ErrorMessage from '../components/common/ErrorMessage.vue'
+import { useRouter } from 'vue-router'
 
 const hosts = ref([])
 const loading = ref(false)
@@ -23,6 +28,152 @@ const credentialsLoading = ref(false)
 
 const credentialsError = ref('')
 
+const searchQuery = ref('')
+
+const favoritesOnly = ref(false)
+
+const selectedTag = ref('')
+
+const sortBy = ref('newest')
+
+const updatingFavoriteIds = ref(new Set())
+
+const router = useRouter()
+
+function parseTags(tags) {
+  return [
+    ...new Set(
+      (tags ?? '')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+const availableTags = computed(() => {
+  const tags = hosts.value.flatMap((host) => parseTags(host.tags))
+
+  return [...new Set(tags)].sort((a, b) => a.localeCompare(b))
+})
+
+const filteredHosts = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+
+  let result = [...hosts.value]
+
+  if (query) {
+    result = result.filter((host) => {
+      const searchableFields = [
+        host.name,
+        host.address,
+        host.port,
+        host.tags,
+        host.credential?.name,
+        host.credential?.username,
+      ]
+
+      return searchableFields.some((value) =>
+        String(value ?? '')
+          .toLowerCase()
+          .includes(query),
+      )
+    })
+  }
+
+  if (favoritesOnly.value) {
+    result = result.filter((host) => host.favorite)
+  }
+
+  if (selectedTag.value) {
+    result = result.filter((host) => parseTags(host.tags).includes(selectedTag.value))
+  }
+
+  switch (sortBy.value) {
+    case 'name-asc':
+      result.sort((a, b) => a.name.localeCompare(b.name))
+      break
+
+    case 'name-desc':
+      result.sort((a, b) => b.name.localeCompare(a.name))
+      break
+
+    case 'favorites':
+      result.sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name))
+      break
+
+    case 'oldest':
+      result.sort((a, b) => Date.parse(a['created.at']) - Date.parse(b['created.at']))
+      break
+
+    case 'newest':
+    default:
+      result.sort((a, b) => Date.parse(b['created.at']) - Date.parse(a['created.at']))
+      break
+  }
+
+  return result
+})
+
+function resetFilters() {
+  searchQuery.value = ''
+
+  favoritesOnly.value = false
+
+  selectedTag.value = ''
+
+  sortBy.value = 'newest'
+}
+
+async function toggleFavorite(host) {
+  if (
+    updatingFavoriteIds.value.has(host.id) ||
+    saving.value ||
+    deletingId.value !== null ||
+    loading.value
+  ) {
+    return
+  }
+
+  updatingFavoriteIds.value.add(host.id)
+
+  error.value = ''
+
+  try {
+    const updatedHost = await updateHost(host.id, {
+      favorite: !host.favorite,
+    })
+
+    const index = hosts.value.findIndex((item) => item.id === host.id)
+
+    if (index !== -1) {
+      hosts.value[index] = updatedHost
+    }
+  } catch (err) {
+    error.value = err.response?.data?.error?.message || 'Unable to update favorite'
+  } finally {
+    updatingFavoriteIds.value.delete(host.id)
+  }
+}
+
+function canConnect(host) {
+  return host.credential?.['auth.type'] === 'password'
+}
+
+function connectHost(host) {
+  if (!canConnect(host)) {
+    return
+  }
+
+  router.push({
+    name: 'terminal',
+
+    query: {
+      connect: String(host.id),
+    },
+  })
+}
+
 async function loadHosts() {
   loading.value = true
   error.value = ''
@@ -30,9 +181,7 @@ async function loadHosts() {
   try {
     hosts.value = await getHosts()
   } catch (err) {
-    error.value =
-      err.response?.data?.error?.message ||
-      'Unable to load hosts'
+    error.value = err.response?.data?.error?.message || 'Unable to load hosts'
   } finally {
     loading.value = false
   }
@@ -46,9 +195,7 @@ async function loadCredentials() {
   try {
     credentials.value = await getCredentials()
   } catch (err) {
-    credentialsError.value =
-      err.response?.data?.error?.message ||
-      'Unable to load credentials'
+    credentialsError.value = err.response?.data?.error?.message || 'Unable to load credentials'
   } finally {
     credentialsLoading.value = false
   }
@@ -61,7 +208,6 @@ function openForm(host = null) {
 
   loadCredentials()
 }
-
 
 function closeForm() {
   if (saving.value) {
@@ -83,14 +229,9 @@ async function handleSaveHost(payload) {
 
   try {
     if (selectedHost.value) {
-      const updatedHost = await updateHost(
-        selectedHost.value.id,
-        payload,
-      )
+      const updatedHost = await updateHost(selectedHost.value.id, payload)
 
-      const index = hosts.value.findIndex(
-        host => host.id === updatedHost.id,
-      )
+      const index = hosts.value.findIndex((host) => host.id === updatedHost.id)
 
       if (index !== -1) {
         hosts.value[index] = updatedHost
@@ -104,9 +245,7 @@ async function handleSaveHost(payload) {
     showForm.value = false
     selectedHost.value = null
   } catch (err) {
-    formError.value =
-      err.response?.data?.error?.message ||
-      'Unable to save host'
+    formError.value = err.response?.data?.error?.message || 'Unable to save host'
   } finally {
     saving.value = false
   }
@@ -117,9 +256,7 @@ async function handleDeleteHost(host) {
     return
   }
 
-  const confirmed = window.confirm(
-    `Are you sure you want to delete "${host.name}"?`,
-  )
+  const confirmed = window.confirm(`Are you sure you want to delete "${host.name}"?`)
 
   if (!confirmed) {
     return
@@ -131,13 +268,9 @@ async function handleDeleteHost(host) {
   try {
     await deleteHost(host.id)
 
-    hosts.value = hosts.value.filter(
-      item => item.id !== host.id,
-    )
+    hosts.value = hosts.value.filter((item) => item.id !== host.id)
   } catch (err) {
-    error.value =
-      err.response?.data?.error?.message ||
-      'Unable to delete host'
+    error.value = err.response?.data?.error?.message || 'Unable to delete host'
   } finally {
     deletingId.value = null
   }
@@ -148,11 +281,11 @@ onMounted(loadHosts)
 
 <template>
   <div class="hosts-page">
-    <div class="page-heading">
-      <div class="page-actions">
+    <PageHeading title="Hosts" description="Manage your saved SSH hosts.">
+      <template #actions>
         <button
           class="secondary-button"
-          :disabled="loading || saving || deletingId !== null"
+          :disabled="loading || saving || deletingId !== null || updatingFavoriteIds.size > 0"
           @click="loadHosts"
         >
           Refresh
@@ -160,132 +293,169 @@ onMounted(loadHosts)
 
         <button
           class="primary-button"
-          :disabled="loading || saving || deletingId !== null"
+          :disabled="loading || saving || deletingId !== null || updatingFavoriteIds.size > 0"
           @click="openForm()"
         >
           + Add Host
         </button>
-      </div>
+      </template>
+    </PageHeading>
+
+    <div class="filter-bar">
+      <input
+        v-model="searchQuery"
+        class="search-input"
+        type="search"
+        placeholder="Search hosts, addresses, tags..."
+        aria-label="Search hosts"
+      />
+
+      <button
+        class="filter-button"
+        :class="{ active: favoritesOnly }"
+        :aria-pressed="favoritesOnly"
+        @click="favoritesOnly = !favoritesOnly"
+      >
+        ★ Favorites
+      </button>
+
+      <select v-model="selectedTag" class="filter-select" aria-label="Filter by tag">
+        <option value="">All Tags</option>
+
+        <option v-for="tag in availableTags" :key="tag" :value="tag">
+          {{ tag }}
+        </option>
+      </select>
+
+      <select v-model="sortBy" class="filter-select" aria-label="Sort hosts">
+        <option value="newest">Newest First</option>
+        <option value="oldest">Oldest First</option>
+        <option value="name-asc">Name (A-Z)</option>
+        <option value="name-desc">Name (Z-A)</option>
+        <option value="favorites">Favorites First</option>
+      </select>
+
+      <button class="secondary-button" @click="resetFilters">Reset</button>
     </div>
 
-    <p v-if="error" class="error">
-      {{ error }}
+    <p v-if="!loading" class="result-count">
+      Showing {{ filteredHosts.length }} of {{ hosts.length }} hosts
     </p>
 
-    <p v-if="loading">
-      Loading hosts...
-    </p>
+    <ErrorMessage :message="error">
+      <button class="secondary-button" :disabled="loading" @click="loadHosts">Retry</button>
+    </ErrorMessage>
 
-    <div
-      v-else-if="hosts.length === 0 && !error"
-      class="empty-state"
+    <LoadingState v-if="loading" message="Loading hosts..." />
+
+    <EmptyState
+      v-else-if="!hosts.length && !error"
+      title="No saved hosts"
+      description="Create your first host to get started."
     >
-      <h3>No hosts found</h3>
-      <p>Your saved hosts will appear here.</p>
-    </div>
+      <button class="primary-button" @click="openForm()">Add Host</button>
+    </EmptyState>
 
-    <div v-else-if="hosts.length > 0" class="table-container">
-      <table class="hosts-table">
-        <!-- Keep your actual table content here -->
+    <EmptyState
+      v-else-if="hosts.length && !filteredHosts.length"
+      title="No matching hosts"
+      description="Try changing your search or filters."
+    >
+      <button class="secondary-button" @click="resetFilters">Reset Filters</button>
+    </EmptyState>
+
+    <div v-else-if="filteredHosts.length" class="table-container">
+      <table class="data-table">
         <thead>
-        <tr>
-          <th>Name</th>
-          <th>Address</th>
-          <th>Port</th>
-          <th>Credential</th>
-          <th>Actions</th>
-        </tr>
+          <tr>
+            <th>Favorite</th>
+            <th>Name</th>
+            <th>Address</th>
+            <th>Port</th>
+            <th>Credential</th>
+            <th>Tags</th>
+            <th>Actions</th>
+          </tr>
         </thead>
 
         <tbody>
-        <tr v-for="host in hosts" :key="host.id">
-          <td>{{ host.name }}</td>
-
-          <td>{{ host.address }}</td>
-
-          <td>{{ host.port }}</td>
-
-          <td>
-            {{ host.credential?.name || 'Not configured' }}
-          </td>
-
-          <td>
-            <div class="row-actions">
+          <tr v-for="host in filteredHosts" :key="host.id">
+            <td>
               <button
-                class="edit-button"
-                :disabled="deletingId !== null || saving || loading"
-                @click="openForm(host)"
+                class="favorite-button"
+                :class="{ favorited: host.favorite }"
+                :disabled="
+                  updatingFavoriteIds.has(host.id) || loading || saving || deletingId !== null
+                "
+                :aria-pressed="host.favorite"
+                :aria-label="host.favorite ? 'Remove from favorites' : 'Add to favorites'"
+                @click="toggleFavorite(host)"
               >
-                Edit
+                {{ host.favorite ? '★' : '☆' }}
               </button>
+            </td>
 
-              <button
-                class="delete-button"
-                :disabled="deletingId !== null || saving || loading"
-                @click="handleDeleteHost(host)"
-              >
-                {{
-                  deletingId === host.id
-                    ? 'Deleting...'
-                    : 'Delete'
-                }}
-              </button>
-            </div>
-          </td>
-        </tr>
-        </tbody>
+            <td>{{ host.name }}</td>
 
-      </table>
-    </div>
+            <td>{{ host.address }}</td>
 
-    <div v-else class="table-container">
-      <table class="hosts-table">
-        <thead>
-        <tr>
-          <th>Name</th>
-          <th>Address</th>
-          <th>Port</th>
-          <th>Credential</th>
-          <th>Actions</th>
-        </tr>
-        </thead>
+            <td>{{ host.port }}</td>
 
-        <tbody>
-        <tr v-for="host in hosts" :key="host.id">
-          <td>{{ host.name }}</td>
+            <td>
+              {{ host.credential?.name || 'Not configured' }}
+            </td>
 
-          <td>{{ host.address }}</td>
+            <td>
+              <div class="host-tags">
+                <span v-for="tag in parseTags(host.tags)" :key="tag" class="host-tag">
+                  {{ tag }}
+                </span>
 
-          <td>{{ host.port }}</td>
+                <span v-if="!parseTags(host.tags).length" class="muted-text"> — </span>
+              </div>
+            </td>
 
-          <td>
-            {{ host.credential?.name || 'Not configured' }}
-          </td>
+            <td>
+              <div class="row-actions">
+                <button
+                  class="connect-button"
+                  :disabled="
+                    !canConnect(host) ||
+                    loading ||
+                    saving ||
+                    deletingId !== null ||
+                    updatingFavoriteIds.size > 0
+                  "
+                  :title="
+                    canConnect(host) ? 'Connect to host' : 'A password credential is required'
+                  "
+                  @click="connectHost(host)"
+                >
+                  Connect
+                </button>
 
-          <td>
-            <div class="row-actions">
-              <button
-                class="edit-button"
-                :disabled="deletingId !== null || saving || loading"
-                @click="openForm(host)"
-              >
-                Edit
-              </button>
+                <button
+                  class="edit-button"
+                  :disabled="
+                    deletingId !== null || saving || loading || updatingFavoriteIds.size > 0
+                  "
+                  @click="openForm(host)"
+                >
+                  Edit
+                </button>
 
-              <button
-                class="delete-button"
-                :disabled="deletingId !== null || saving || loading"
-                @click="handleDeleteHost(host)"
-              >
-                {{
-                  deletingId === host.id
-                    ? 'Deleting...'
-                    : 'Delete'
-                }}
-              </button>
-            </div>
-          </td>
-        </tr>
+                <button
+                  class="delete-button"
+                  :disabled="
+                    deletingId !== null || saving || loading || updatingFavoriteIds.size > 0
+                  "
+                  @click="handleDeleteHost(host)"
+                >
+                  {{ deletingId === host.id ? 'Deleting...' : 'Delete' }}
+                </button>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -306,136 +476,99 @@ onMounted(loadHosts)
 </template>
 
 <style scoped>
-.page-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.page-heading h1 {
-  font-size: 24px;
-  margin-bottom: 8px;
-}
-
-.page-heading p {
-  margin: 0;
-}
-
-.secondary-button {
-  padding: 9px 16px;
-  background: #21262d;
-  color: #e6edf3;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-}
-
-.secondary-button:hover {
-  background: #30363d;
-}
-
-.secondary-button:disabled {
-  opacity: 0.5;
-}
-
-.table-container {
-  overflow-x: auto;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-}
-
-.hosts-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 14px;
-}
-
-.hosts-table th {
-  padding: 14px 16px;
-  background: #161b22;
-  color: #8b949e;
-  font-weight: 500;
-}
-
-.hosts-table td {
-  padding: 16px;
-  border-top: 1px solid #30363d;
-}
-
-.hosts-table tbody tr:hover {
-  background: #161b22;
-}
-
-.empty-state {
-  padding: 60px 20px;
-  text-align: center;
-  border: 1px dashed #30363d;
-  border-radius: 8px;
-}
-
-.error {
-  color: #f85149;
-}
-
-.page-actions {
+.filter-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+  margin-bottom: 16px;
 }
 
-.primary-button {
-  padding: 9px 16px;
-  background: #238636;
-  color: #ffffff;
-  border: 1px solid #2ea043;
-  border-radius: 6px;
+.search-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 10px 12px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  outline: none;
 }
 
-.primary-button:hover {
-  background: #2ea043;
+.search-input:focus {
+  border-color: var(--border-focus);
 }
 
-.primary-button:disabled {
-  opacity: 0.5;
+.filter-select {
+  padding: 10px 12px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  outline: none;
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.filter-select:focus {
+  border-color: var(--border-focus);
 }
 
-.edit-button,
-.delete-button {
-  padding: 6px 12px;
-  background: transparent;
-  border: 1px solid #30363d;
-  border-radius: 5px;
+.filter-button {
+  padding: 10px 14px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.filter-button:hover {
+  background: var(--bg-hover);
+}
+
+.filter-button.active {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+  background: rgba(227, 179, 65, 0.1);
+}
+
+.result-count {
+  margin: 0 0 12px;
   font-size: 13px;
+  color: var(--text-secondary);
 }
 
-.edit-button {
-  color: #58a6ff;
+.favorite-button {
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 22px;
+  cursor: pointer;
 }
 
-.edit-button:hover {
-  background: #1f3550;
-  border-color: #58a6ff;
+.favorite-button:hover:not(:disabled),
+.favorite-button.favorited {
+  color: var(--color-warning);
 }
 
-.delete-button {
-  color: #f85149;
-}
-
-.delete-button:hover {
-  background: rgba(248, 81, 73, 0.1);
-  border-color: #f85149;
-}
-
-.edit-button:disabled,
-.delete-button:disabled {
+.favorite-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.host-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.host-tag {
+  padding: 4px 8px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
 }
 </style>

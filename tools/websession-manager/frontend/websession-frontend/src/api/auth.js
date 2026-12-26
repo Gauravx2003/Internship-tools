@@ -1,15 +1,13 @@
-import client from "@/api/client.js";
+import client from '@/api/client.js'
 
 export async function register(username, password) {
-
   const response = await client.post('/auth/register', {
     username,
-    password
+    password,
   })
 
   return response.data
 }
-
 
 export async function login(username, password) {
   const response = await client.post('/auth/login', {

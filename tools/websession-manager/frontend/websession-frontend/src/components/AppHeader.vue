@@ -28,18 +28,18 @@ const pageTitle = computed(() => {
 
 <style scoped>
 .header {
-  height: 64px;
+  height: var(--header-height);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-default);
 }
 
 .header h2 {
-  font-size: 18px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   margin: 0;
 }
@@ -48,7 +48,7 @@ const pageTitle = computed(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--font-size-md);
 }
 
 .avatar {
@@ -56,7 +56,7 @@ const pageTitle = computed(() => {
   height: 32px;
   border-radius: 50%;
   background: #1f3550;
-  color: #58a6ff;
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;

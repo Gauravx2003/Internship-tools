@@ -1,0 +1,78 @@
+.primary-button,
+.secondary-button,
+.connect-button,
+.edit-button,
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 9px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+
+  font-size: var(--font-size-md);
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.primary-button,
+.connect-button {
+  background: var(--button-primary);
+  color: var(--text-white);
+}
+
+.primary-button:hover:not(:disabled),
+.connect-button:hover:not(:disabled) {
+  background: var(--button-primary-hover);
+}
+
+.secondary-button {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.edit-button {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.edit-button:hover:not(:disabled) {
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.delete-button {
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.delete-button:hover:not(:disabled) {
+  background: rgba(248, 81, 73, 0.1);
+}
+
+.connect-button,
+.edit-button,
+.delete-button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}

@@ -119,6 +119,9 @@ func (m *Manager) Close(id string) {
 
 	log.Println("Entering close method to clear session : " + id)
 
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
 	if s, ok := m.sessions[id]; ok {
 
 		log.Println("Closing session explicitly : " + id)

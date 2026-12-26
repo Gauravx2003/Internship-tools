@@ -1,6 +1,6 @@
-import axios from "axios"
+import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8889/api/v1";
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8889/api/v1'
 
 const config = {
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -24,11 +24,9 @@ export function setSessionExpiredHandler(handler) {
 
 function refreshAccessToken() {
   if (!refreshPromise) {
-    refreshPromise = refreshClient
-      .post('/auth/refresh')
-      .finally(() => {
-        refreshPromise = null
-      })
+    refreshPromise = refreshClient.post('/auth/refresh').finally(() => {
+      refreshPromise = null
+    })
   }
 
   return refreshPromise
@@ -44,16 +42,9 @@ client.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    const excludedEndpoints = [
-      '/auth/login',
-      '/auth/register',
-      '/auth/refresh',
-      '/auth/logout',
-    ]
+    const excludedEndpoints = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout']
 
-    if (
-      excludedEndpoints.includes(originalRequest.url)
-    ) {
+    if (excludedEndpoints.includes(originalRequest.url)) {
       return Promise.reject(error)
     }
 
@@ -66,7 +57,6 @@ client.interceptors.response.use(
     try {
       await refreshAccessToken()
     } catch (err) {
-
       if (err.response?.status === 401 || err.response?.statusCode === 403) {
         sessionExpiredHandler?.()
       }
@@ -75,9 +65,7 @@ client.interceptors.response.use(
     }
 
     return client(originalRequest)
-
-
   },
 )
 
-export default client;
+export default client

@@ -20,11 +20,9 @@ async function handleLogin() {
   try {
     await authStore.login(username.value, password.value)
 
-    await router.replace("/dashboard")
+    await router.replace('/dashboard')
   } catch (err) {
-    error.value =
-      err.response?.data?.error?.message ||
-      'Unable to login'
+    error.value = err.response?.data?.error?.message || 'Unable to login'
   } finally {
     loading.value = false
   }
@@ -39,13 +37,7 @@ async function handleLogin() {
       <div>
         <label for="username">Username</label>
 
-        <input
-          id="username"
-          v-model="username"
-          type="text"
-          autocomplete="username"
-          required
-        />
+        <input id="username" v-model="username" type="text" autocomplete="username" required />
       </div>
 
       <div>

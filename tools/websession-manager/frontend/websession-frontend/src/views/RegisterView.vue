@@ -26,9 +26,7 @@ async function handleRegister() {
 
     await router.push('/login')
   } catch (err) {
-    error.value =
-      err.response?.data?.error?.message ||
-      'Unable to register'
+    error.value = err.response?.data?.error?.message || 'Unable to register'
   } finally {
     loading.value = false
   }
@@ -43,13 +41,7 @@ async function handleRegister() {
       <div>
         <label for="username">Username</label>
 
-        <input
-          id="username"
-          v-model="username"
-          type="text"
-          autocomplete="username"
-          required
-        />
+        <input id="username" v-model="username" type="text" autocomplete="username" required />
       </div>
 
       <div>
