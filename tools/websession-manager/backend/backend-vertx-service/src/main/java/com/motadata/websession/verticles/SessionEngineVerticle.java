@@ -14,6 +14,7 @@ import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Verticle 2: owns the Go engine processes (a bounded number of sessions per process)
@@ -27,7 +28,7 @@ public class SessionEngineVerticle extends VerticleBase
   // Only touched on this verticle's event loop, so a plain list is enough
   private final List<EngineProcess> pool = new ArrayList<>();
 
-  private final Map<String, EngineProcess> sessionToProcess = new HashMap<>();
+  private final Map<String, EngineProcess> sessionToProcess = new ConcurrentHashMap<>();
 
   @Override
   public Future<?> start()
@@ -172,10 +173,7 @@ public class SessionEngineVerticle extends VerticleBase
       }
     }
 
-    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, (sessionId, process) ->
-      context.runOnContext(v ->
-        removeSession(sessionId, process)
-      ));
+    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, this::removeSession);
 
     pool.add(fresh);
 

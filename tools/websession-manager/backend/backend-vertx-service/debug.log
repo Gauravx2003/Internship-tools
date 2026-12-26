@@ -2318,3 +2318,34 @@
 2026/12/26 19:04:34 Got session frame type: input
 2026/12/26 19:04:34 Got session frame type: input
 2026/12/26 19:04:35 Got session frame type: input
+2026/12/26 19:17:51 Go Engine Started....
+2026/12/26 19:17:51 Got session frame type: open
+2026/12/26 19:17:51 Got session frame type: resize
+2026/12/26 19:17:52 Got session frame type: input
+2026/12/26 19:17:53 Got session frame type: input
+2026/12/26 19:17:53 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:54 Got session frame type: input
+2026/12/26 19:17:55 Got session frame type: input
+2026/12/26 19:17:55 Got session frame type: input
+2026/12/26 19:17:56 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:17:57 Got session frame type: input
+2026/12/26 19:18:00 Got session frame type: input
+2026/12/26 19:18:00 Got session frame type: input
+2026/12/26 19:18:00 Got session frame type: input
+2026/12/26 19:18:00 Got session frame type: input
+2026/12/26 19:18:01 Got session frame type: input
+2026/12/26 19:18:01 Got session frame type: input
+2026/12/26 19:18:01 Got session frame type: input
+2026/12/26 19:18:01 Closing Session by unblocking shell reading: a4bd8847-1f48-4a4c-98eb-c6754b968810
+2026/12/26 19:18:06 idle for 5s - exiting

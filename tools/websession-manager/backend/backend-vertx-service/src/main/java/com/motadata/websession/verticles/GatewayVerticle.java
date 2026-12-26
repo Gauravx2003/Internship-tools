@@ -224,6 +224,8 @@ public class GatewayVerticle extends VerticleBase
       return;
     }
 
+
+
     System.out.println("[WS] Client connected for session: " + sessionId);
 
     // Engine -> browser

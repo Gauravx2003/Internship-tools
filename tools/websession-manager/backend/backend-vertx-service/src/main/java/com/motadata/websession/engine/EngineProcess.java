@@ -28,6 +28,7 @@ public class EngineProcess
 
 
   // Touched by the event loop and by the reader thread, hence a concurrent set
+  // Number of Sessions cuurently handled by this Process
   public final Set<String> sessions = ConcurrentHashMap.newKeySet();
 
   private final BiConsumer<String, EngineProcess> onSessionClosed;
@@ -97,17 +98,6 @@ public class EngineProcess
     }
   }
 
-  /* Cleanup for sessionToProcess Map
-   */
-
-  private void notifySessionClosed(String sessionId)
-  {
-    if (onSessionClosed != null)
-    {
-      onSessionClosed.accept(sessionId, this);
-    }
-  }
-
   /**
    * Runs on the reader thread: Go's stdout -> the session's EventBus address.
    */
@@ -142,7 +132,8 @@ public class EngineProcess
 
         if ("closed".equals(frame.getString("type")))
         {
-          notifySessionClosed(sessionId);
+          onSessionClosed.accept(sessionId, this);
+
         }
       }
     } catch (IOException ignored)
@@ -157,7 +148,7 @@ public class EngineProcess
         .put("sessionId", sessionId)
         .put("message", "engine stopped"));
 
-      notifySessionClosed(sessionId);
+      onSessionClosed.accept(sessionId, this);
     }
 
 
