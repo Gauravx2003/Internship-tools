@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"strconv"
@@ -31,6 +33,28 @@ type Session struct {
 	shellStdin io.WriteCloser
 }
 
+func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
+
+	log.Println("Resolving auth method", f.PrivateKey)
+
+	switch f.AuthType {
+	case "", "password":
+		return ssh.Password(f.Password), nil
+
+	case "key":
+		signer, err := ssh.ParsePrivateKey([]byte(f.PrivateKey))
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse private key: %v", err)
+		}
+
+		return ssh.PublicKeys(signer), nil
+
+	default:
+		return nil, fmt.Errorf("unknown auth type: %s", f.AuthType)
+
+	}
+}
+
 func connect(f Frame) (*Session, io.Reader, error) {
 	if f.Port == 0 {
 		f.Port = 22
@@ -45,10 +69,15 @@ func connect(f Frame) (*Session, io.Reader, error) {
 		rows = 24
 	}
 
+	authMethod, err := resolveAuthMethod(f)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	cfg := &ssh.ClientConfig{
 		User: f.Username,
 		Auth: []ssh.AuthMethod{
-			ssh.Password(f.Password),
+			authMethod,
 		},
 		Timeout:         30 * time.Second,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),

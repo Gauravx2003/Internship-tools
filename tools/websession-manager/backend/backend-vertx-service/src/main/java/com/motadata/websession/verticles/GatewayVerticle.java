@@ -50,12 +50,15 @@ import java.util.UUID;
  */
 public class GatewayVerticle extends VerticleBase
 {
+
   private Pool dbPool;
 
   private HttpServer httpServer;
 
   private AuthService authService;
+
   private CredentialService credentialService;
+
   private HostService hostService;
 
   // sessionId -> consumer of that session's engine output. Only touched on this event loop.
@@ -64,6 +67,7 @@ public class GatewayVerticle extends VerticleBase
   @Override
   public Future<?> start()
   {
+
     AppConfig config = AppConfig.load();
 
     this.dbPool = DatabasePool.create(vertx, config);
@@ -73,7 +77,9 @@ public class GatewayVerticle extends VerticleBase
     //setUpWebSocketHandler(appRouter);
 
     return vertx.createHttpServer(new HttpServerOptions()
-        .setMaxWebSocketFrameSize(64 * 1024))
+        .setMaxWebSocketFrameSize(64 * 1024)
+        .setMaxWebSocketMessageSize(64 * 1024)
+      )
       .webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
       .requestHandler(appRouter)
       .listen(config.getHttpPort())
@@ -84,7 +90,6 @@ public class GatewayVerticle extends VerticleBase
         int port = server.actualPort();
 
 
-
         System.out.println("===================================================");
         System.out.println(" 🌐 GATEWAY VERTICLE RUNNING");
         System.out.println(" --------------------------------------------------");
@@ -93,12 +98,13 @@ public class GatewayVerticle extends VerticleBase
         System.out.println(" 🔌 Terminal WS:        ws://localhost:" + port + "/ws/terminal/:sessionId");
         System.out.println("===================================================");
       })
-      .onFailure(err -> System.err.println("Failed to start HTTP server: "+ err.getMessage()));
+      .onFailure(err -> System.err.println("Failed to start HTTP server: " + err.getMessage()));
   }
 
   @Override
   public Future<?> stop()
   {
+
     outputConsumers.values().forEach(MessageConsumer::unregister);
 
     outputConsumers.clear();
@@ -122,7 +128,7 @@ public class GatewayVerticle extends VerticleBase
     RefreshTokenRepository refreshTokenRepository = new PgRefreshTokenRepository(dbPool);
 
     // Services
-    this.authService = new AuthServiceImpl(vertx, userRepository,refreshTokenRepository, config);
+    this.authService = new AuthServiceImpl(vertx, userRepository, refreshTokenRepository, config);
     this.credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
     this.hostService = new HostServiceImpl(hostRepository, credentialService);
     KeyService keyService = new KeyServiceImpl(vertx, credentialService);
@@ -146,42 +152,43 @@ public class GatewayVerticle extends VerticleBase
   }
 
 
-
   private void handleWebSocketHandshake(ServerWebSocketHandshake handshake)
   {
-       if(!handshake.path().startsWith("/ws/terminal"))
-       {
-         handshake.reject(404);
-         return ;
-       }
 
-       String origin = handshake.headers().get("Origin");
+    if (!handshake.path().startsWith("/ws/terminal"))
+    {
+      handshake.reject(404);
+      return;
+    }
 
-       if(origin !=null && !origin.equals(System.getenv("ALLOWED_ORIGIN")))
-       {
-         handshake.reject(403);
-         return;
-       }
+    String origin = handshake.headers().get("Origin");
 
-       String accessToken = extractWebSocketToken(handshake);
+    if (origin != null && !origin.equals(System.getenv("ALLOWED_ORIGIN")))
+    {
+      handshake.reject(403);
+      return;
+    }
 
-       authService.authenticate(accessToken)
-         .onSuccess(user->{
-            Long userId = user.getLong(Constants.ID);
+    String accessToken = extractWebSocketToken(handshake);
 
-            String sessionId = UUID.randomUUID().toString();
+    authService.authenticate(accessToken)
+      .onSuccess(user -> {
+        Long userId = user.getLong(Constants.ID);
 
-            handshake.accept()
-              .onSuccess(ws->{
-                handleTerminalWebSocket(userId,sessionId,ws);
-              });
-         }).onFailure(err->{
-           handshake.reject(403);
-         });
+        String sessionId = UUID.randomUUID().toString();
+
+        handshake.accept()
+          .onSuccess(ws -> {
+            handleTerminalWebSocket(userId, sessionId, ws);
+          });
+      }).onFailure(err -> {
+        handshake.reject(403);
+      });
   }
 
   private String extractWebSocketToken(ServerWebSocketHandshake handshake)
   {
+
     String authorization = handshake.headers().get(HttpHeaders.AUTHORIZATION);
 
     if (authorization != null
@@ -225,7 +232,6 @@ public class GatewayVerticle extends VerticleBase
     }
 
 
-
     System.out.println("[WS] Client connected for session: " + sessionId);
 
     // Engine -> browser
@@ -238,7 +244,7 @@ public class GatewayVerticle extends VerticleBase
       if ("closed".equals(frame.getString("type")))
       {
 
-        ws.close((short)1000,"Received Exit status from remote SSH shell");
+        ws.close((short) 1000, "Received Exit status from remote SSH shell");
       }
     });
 
@@ -275,17 +281,18 @@ public class GatewayVerticle extends VerticleBase
 //              .encode()));
 //          }
 
-          case "open" -> {
+          case "open" ->
+          {
 
             Future.succeededFuture(json)
               .compose(request -> resolveConnection(userId, request)
-                .compose(connection-> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN,connection))
-                .onFailure(err->{
+                .compose(connection -> vertx.eventBus().request(EventBusAddresses.ENGINE_OPEN, connection))
+                .onFailure(err -> {
 
                   ws.writeTextMessage(new JsonObject()
-                    .put("type","error")
-                    .put("sessionId",sessionId)
-                    .put("message",err.getMessage())
+                    .put("type", "error")
+                    .put("sessionId", sessionId)
+                    .put("message", err.getMessage())
                     .encode());
 
                 })
@@ -297,10 +304,11 @@ public class GatewayVerticle extends VerticleBase
 
           case "resize" -> vertx.eventBus().send(EventBusAddresses.ENGINE_RESIZE, json);
 
-          default -> { }
+          default ->
+          {
+          }
         }
-      }
-      catch (Exception e)
+      } catch (Exception e)
       {
         System.err.println("[WS] Invalid JSON from client for session " + sessionId + ": " + e.getMessage());
 
@@ -327,66 +335,111 @@ public class GatewayVerticle extends VerticleBase
   }
 
 
-
   //Helper methods for connection
 
   private Future<JsonObject> validateConnection(JsonObject json)
   {
+
     String host = json.getString("host");
 
     String username = json.getString("username");
-    String password = json.getString("password");
+    String authType = json.getString(
+      "authType", Constants.AUTH_TYPE_PASSWORD);
 
     Integer port = json.getInteger("port");
 
-    if(host == null || username == null || password == null || port == null)
+    if (host == null || username == null || authType == null || port == null)
     {
       return Future.failedFuture("Host, Username and password required");
     }
 
-    if(port<1 || port>65534)
+    if (port < 1 || port > 65534)
     {
       return Future.failedFuture("Invalid port");
     }
 
-    return Future.succeededFuture(new JsonObject()
+    JsonObject connection = new JsonObject()
       .put("host", host)
       .put("sessionId", json.getString("sessionId"))
       .put("username", username)
-      .put("password", password)
+      .put("authType", authType)
       .put("port", port)
       .put("cols", json.getInteger("cols", 80))
-      .put("rows", json.getInteger("rows", 24)));
+      .put("rows", json.getInteger("rows", 24));
+
+    if (authType.equals(Constants.AUTH_TYPE_PASSWORD))
+    {
+      String password = json.getString("password");
+
+      if (password == null)
+      {
+        return Future.failedFuture("Invalid password");
+      }
+
+      connection.put("password", password);
+    } else if (authType.equals(Constants.AUTH_TYPE_KEY))
+    {
+      String key = json.getString("privateKey");
+
+      if (key == null || key.isBlank())
+      {
+        return Future.failedFuture("Invalid key");
+      }
+
+      connection.put("privateKey", key);
+    } else
+    {
+      return Future.failedFuture("Invalid auth type");
+    }
+
+    return Future.succeededFuture(connection);
+
   }
 
   private Future<JsonObject> resolveCredential(Long userId, JsonObject json)
   {
+
     Long credentialId;
 
     try
     {
       credentialId = JsonUtil.optionalId(json, Constants.CREDENTIAL_ID);
-    }
-    catch (IllegalArgumentException e)
+    } catch (IllegalArgumentException e)
     {
       return Future.failedFuture(e.getMessage());
     }
 
-    if(credentialId == null)
+    if (credentialId == null)
     {
       return validateConnection(json);
     }
 
     return credentialService.get(userId, credentialId)
-      .compose(credential->{
+      .compose(credential -> {
+
+        String authType = credential.getString(Constants.AUTH_TYPE);
+
 
         json.put("username", credential.getString(Constants.USERNAME));
+        json.put("authType", authType);
 
-        return credentialService.decryptSecret(userId,credentialId)
-          .compose(password->{
-             json.put("password", password);
+        return credentialService.decryptSecret(userId, credentialId)
+          .compose(password -> {
 
-             return validateConnection(json);
+            if (authType.equals(Constants.AUTH_TYPE_PASSWORD))
+            {
+              json.put("password", password);
+
+            } else if (authType.equals(Constants.AUTH_TYPE_KEY))
+            {
+              json.put("privateKey", password);
+
+            } else
+            {
+              return Future.failedFuture("Unsupported Authentication Type");
+            }
+
+            return validateConnection(json);
           });
 
       });
@@ -394,24 +447,24 @@ public class GatewayVerticle extends VerticleBase
 
   private Future<JsonObject> resolveConnection(Long userId, JsonObject json)
   {
+
     Long hostId;
 
     try
     {
       hostId = JsonUtil.optionalId(json, "host.id");
-    }
-    catch (IllegalArgumentException e)
+    } catch (IllegalArgumentException e)
     {
       return Future.failedFuture(e.getMessage());
     }
 
-    if(hostId == null)
+    if (hostId == null)
     {
       return resolveCredential(userId, json);
     }
 
     return hostService.get(userId, hostId)
-      .compose(host->{
+      .compose(host -> {
         json.put("host", host.getString(Constants.ADDRESS));
 
         json.put("port", host.getInteger(Constants.PORT));
@@ -423,7 +476,7 @@ public class GatewayVerticle extends VerticleBase
           json.put(Constants.CREDENTIAL_ID, credential.getLong(Constants.ID));
         }
 
-        return resolveCredential(userId,json);
+        return resolveCredential(userId, json);
       });
   }
 

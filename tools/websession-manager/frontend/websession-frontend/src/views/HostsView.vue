@@ -157,7 +157,7 @@ async function toggleFavorite(host) {
 }
 
 function canConnect(host) {
-  return host.credential?.['auth.type'] === 'password'
+  return ['password', 'key'].includes(host.credential?.['auth.type'])
 }
 
 function connectHost(host) {
@@ -426,9 +426,7 @@ onMounted(loadHosts)
                     deletingId !== null ||
                     updatingFavoriteIds.size > 0
                   "
-                  :title="
-                    canConnect(host) ? 'Connect to host' : 'A password credential is required'
-                  "
+                  :title="canConnect(host) ? 'Connect to host' : 'A saved credential is required'"
                   @click="connectHost(host)"
                 >
                   Connect

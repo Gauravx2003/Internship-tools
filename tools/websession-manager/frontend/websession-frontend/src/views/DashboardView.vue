@@ -63,7 +63,7 @@ async function loadDashboard() {
 }
 
 function canConnect(host) {
-  return host.credential?.['auth.type'] === 'password'
+  return ['password', 'key'].includes(host.credential?.['auth.type'])
 }
 
 function connectHost(host) {

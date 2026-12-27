@@ -19,6 +19,8 @@ import io.vertx.ext.auth.jwt.JWTAuth;
 import io.vertx.ext.auth.jwt.JWTAuthOptions;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 public class AuthServiceImpl implements AuthService
 {
@@ -63,7 +65,7 @@ public class AuthServiceImpl implements AuthService
 
     return PayloadValidator.of(payload)
       .requireNonEmpty(Constants.USERNAME, "Username is required")
-      .requireMaxLength(Constants.USERNAME,64,"Username must be upto 64 character Long")
+      .requireMaxLength(Constants.USERNAME, 64, "Username must be upto 64 character Long")
       .requireMinLength(Constants.PASSWORD, Constants.MIN_PASSWORD_LENGTH, "Password must be at least " + Constants.MIN_PASSWORD_LENGTH + " characters")
       .validate()
       .compose(valid -> vertx.executeBlocking(() -> PasswordHasher.hash(payload.getString(Constants.PASSWORD)), false))
@@ -95,6 +97,7 @@ public class AuthServiceImpl implements AuthService
   @Override
   public Future<Void> logout(String refreshToken)
   {
+
     if (refreshToken == null || refreshToken.isBlank())
     {
       return Future.succeededFuture();
@@ -108,7 +111,8 @@ public class AuthServiceImpl implements AuthService
   @Override
   public Future<JsonObject> refresh(String refreshToken)
   {
-    if(refreshToken==null || refreshToken.isEmpty())
+
+    if (refreshToken == null || refreshToken.isEmpty())
     {
       return Future.failedFuture(invalidRefrehToken());
     }
@@ -119,9 +123,9 @@ public class AuthServiceImpl implements AuthService
 
     String newRefreshTokenHash = TokenUtil.hashToken(newRefreshToken);
 
-    return refreshTokenRepository.rotate(oldTokenHash,newRefreshTokenHash)
-      .compose(result->{
-        if(result.isEmpty())
+    return refreshTokenRepository.rotate(oldTokenHash, newRefreshTokenHash)
+      .compose(result -> {
+        if (result.isEmpty())
         {
           return Future.failedFuture(invalidRefrehToken());
         }
@@ -130,30 +134,31 @@ public class AuthServiceImpl implements AuthService
 
         return Future.succeededFuture(
           new JsonObject()
-          .put(Constants.USER, toPublicUser(user))
+            .put(Constants.USER, toPublicUser(user))
             .put(Constants.ACCESS_TOKEN, generateAccessToken(user))
             .put(Constants.REFRESH_TOKEN, newRefreshToken)
-            .put(Constants.EXPIRES_AT,user.getString(Constants.EXPIRES_AT))
+            .put(Constants.EXPIRES_AT, user.getString(Constants.EXPIRES_AT))
         );
       });
   }
 
   private Future<JsonObject> issueTokens(JsonObject user)
   {
+
     String accessToken = generateAccessToken(user);
 
     String refreshToken = TokenUtil.generateRefreshToken();
 
     String tokenHash = TokenUtil.hashToken(refreshToken);
 
-    OffsetDateTime expiresAt  = OffsetDateTime.now().plusDays(refreshTokenTtlDays);
+    OffsetDateTime expiresAt = OffsetDateTime.now().plusDays(refreshTokenTtlDays);
 
-    return refreshTokenRepository.create(user.getLong(Constants.ID),tokenHash,expiresAt)
-      .map(v->new JsonObject()
+    return refreshTokenRepository.create(user.getLong(Constants.ID), tokenHash, expiresAt)
+      .map(v -> new JsonObject()
         .put(Constants.USER, toPublicUser(user))
         .put(Constants.ACCESS_TOKEN, accessToken)
-          .put(Constants.REFRESH_TOKEN,refreshToken)
-        .put(Constants.EXPIRES_AT,expiresAt.toString()));
+        .put(Constants.REFRESH_TOKEN, refreshToken)
+        .put(Constants.EXPIRES_AT, expiresAt.toString()));
   }
 
   @Override
@@ -170,6 +175,7 @@ public class AuthServiceImpl implements AuthService
         )
       );
     }
+
 
     return jwtAuth.authenticate(
         new TokenCredentials(accessToken))

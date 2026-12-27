@@ -85,6 +85,9 @@ function handleFrame(frame) {
 
     case 'output':
       try {
+
+
+
         terminal.write(decodeTerminalOutput(frame.data))
       } catch {
         writeMessage('[Error] Invalid terminal output')

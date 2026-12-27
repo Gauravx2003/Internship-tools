@@ -29,7 +29,7 @@ const route = useRoute()
 const router = useRouter()
 
 const connectableHosts = computed(() =>
-  hosts.value.filter((host) => host.credential?.['auth.type'] === 'password'),
+  hosts.value.filter((host) => ['password', 'key'].includes(host.credential?.['auth.type'])),
 )
 
 const selectedHost = computed(() =>
@@ -105,7 +105,7 @@ async function handleConnectionRequest() {
   }
 
   if (!host) {
-    error.value = 'Host not found or password credential unavailable'
+    error.value = 'Host not found or valid credential unavailable'
 
     return
   }
@@ -174,7 +174,7 @@ onDeactivated(() => {
     <LoadingState v-if="loading" message="Loading hosts..." />
 
     <p v-else-if="!connectableHosts.length && !error" class="hint">
-      Associate a password credential with a saved host.
+      Associate a credential with a saved host.
     </p>
 
     <div class="terminal-panel">

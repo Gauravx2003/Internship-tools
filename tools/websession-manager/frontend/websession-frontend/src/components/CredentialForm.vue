@@ -8,6 +8,11 @@ const props = defineProps({
     default: null,
   },
 
+  fixedAuthType: {
+    type: String,
+    default: null,
+  },
+
   loading: {
     type: Boolean,
     default: false,
@@ -26,7 +31,7 @@ const validationError = ref('')
 const form = reactive({
   name: props.credential?.name ?? '',
   username: props.credential?.username ?? '',
-  authType: props.credential?.['auth.type'] ?? 'password',
+  authType: props.fixedAuthType ?? props.credential?.['auth.type'] ?? 'password',
   secret: '',
 })
 
@@ -68,7 +73,15 @@ function handleSubmit() {
 
 <template>
   <BaseModal
-    :title="credential ? 'Edit Credential' : 'Add Credential'"
+    :title="
+      fixedAuthType === 'key'
+        ? credential
+          ? 'Edit SSH Key'
+          : 'Import SSH Key'
+        : credential
+          ? 'Edit Credential'
+          : 'Add Credential'
+    "
     :loading="loading"
     @close="emit('cancel')"
   >
@@ -91,8 +104,8 @@ function handleSubmit() {
           <input id="credential-username" v-model="form.username" placeholder="ubuntu" required />
         </div>
 
-        <div class="form-group">
-          <label for="auth-type"> Authentication Type </label>
+        <div v-if="!fixedAuthType" class="form-group">
+          <label for="auth-type">Authentication Type</label>
 
           <select id="auth-type" v-model="form.authType" @change="form.secret = ''">
             <option value="password">Password</option>

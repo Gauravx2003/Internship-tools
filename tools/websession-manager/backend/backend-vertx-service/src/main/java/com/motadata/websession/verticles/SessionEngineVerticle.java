@@ -8,6 +8,7 @@ import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.VerticleBase;
 import io.vertx.core.eventbus.Message;
+import io.vertx.core.eventbus.MessageConsumer;
 import io.vertx.core.json.Json;
 import io.vertx.core.json.JsonObject;
 
@@ -84,6 +85,8 @@ public class SessionEngineVerticle extends VerticleBase
       registerSession(sessionId, process);
 
       JsonObject frame = request.copy().put("type", "open");
+
+      System.out.println("Sending Open Frame: "+frame);
 
       process.writeToGoProcess(frame)
         .onSuccess(res ->
@@ -163,7 +166,6 @@ public class SessionEngineVerticle extends VerticleBase
 
     int max = config.getEngineMaxSessionsPerProcess();
 
-    Context context = vertx.getOrCreateContext();
 
     for (EngineProcess process : pool)
     {

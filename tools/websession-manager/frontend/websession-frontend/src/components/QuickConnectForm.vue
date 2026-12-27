@@ -23,10 +23,9 @@ const form = reactive({
   credentialId: null,
 })
 
-const passwordCredentials = computed(() =>
-  credentials.value.filter((credential) => credential['auth.type'] === 'password'),
+const availableCredentials = computed(() =>
+  credentials.value.filter((credential) => ['password', 'key'].includes(credential['auth.type'])),
 )
-
 async function loadCredentials() {
   loading.value = true
   error.value = ''
@@ -82,7 +81,7 @@ function handleSubmit() {
 
     label = `${connection.username}@${connection.host}`
   } else {
-    const credential = passwordCredentials.value.find((item) => item.id === form.credentialId)
+    const credential = availableCredentials.value.find((item) => item.id === form.credentialId)
 
     if (!credential) {
       validationError.value = 'Select a saved credential'
@@ -171,12 +170,13 @@ onMounted(loadCredentials)
             <option :value="null">Select credential</option>
 
             <option
-              v-for="credential in passwordCredentials"
+              v-for="credential in availableCredentials"
               :key="credential.id"
               :value="credential.id"
             >
               {{ credential.name }}
-              ({{ credential.username }})
+              ({{ credential.username }} -
+              {{ credential['auth.type'] === 'key' ? 'SSH Key' : 'Password' }})
             </option>
           </select>
 
@@ -188,8 +188,8 @@ onMounted(loadCredentials)
             <button type="button" class="secondary-button" @click="loadCredentials">Retry</button>
           </div>
 
-          <small v-else-if="!passwordCredentials.length" class="hint">
-            No saved password credentials found.
+          <small v-else-if="!availableCredentials.length" class="hint">
+            No saved credentials found.
           </small>
         </div>
       </template>

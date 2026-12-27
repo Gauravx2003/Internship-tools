@@ -22,10 +22,6 @@ public final class DbUtil
 
     OffsetDateTime value = row.getOffsetDateTime(column);
 
-    System.out.println("values is: " + value);
-    System.out.println("OffsetDateTime is: " + value.getOffset());
-    System.out.println("Instant is: " + value.toInstant());
-
     return value == null ? null : value.toInstant().toString();
   }
 

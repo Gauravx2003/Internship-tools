@@ -46,7 +46,7 @@ func main() {
 			continue
 		}
 
-		log.Println("Got session frame type:", f.Type)
+		log.Println("Got session frame:", f)
 
 		switch f.Type {
 		case "open":

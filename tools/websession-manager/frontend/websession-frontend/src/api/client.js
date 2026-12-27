@@ -3,7 +3,7 @@ import axios from 'axios'
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8889/api/v1'
 
 const config = {
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
