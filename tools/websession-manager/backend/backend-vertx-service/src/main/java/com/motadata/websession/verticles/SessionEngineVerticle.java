@@ -160,7 +160,6 @@ public class SessionEngineVerticle extends VerticleBase
 
     int max = config.getEngineMaxSessionsPerProcess();
 
-
     for (EngineProcess process : pool)
     {
       if (process.sessions.size() < max)
@@ -196,7 +195,6 @@ public class SessionEngineVerticle extends VerticleBase
 
   private EngineProcess find(String sessionId)
   {
-
     return sessionToProcess.get(sessionId);
   }
 

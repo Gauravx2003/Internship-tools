@@ -27,10 +27,11 @@ func send(f Frame) {
 }
 
 type Session struct {
-	id         string
-	client     *ssh.Client
-	shell      *ssh.Session
-	shellStdin io.WriteCloser
+	id          string
+	client      *ssh.Client
+	shell       *ssh.Session
+	shellStdin  io.WriteCloser
+	shellStdout io.Reader
 }
 
 func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
@@ -56,7 +57,7 @@ func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 	}
 }
 
-func connect(f Frame) (*Session, io.Reader, error) {
+func connect(f Frame) (*Session, error) {
 	if f.Port == 0 {
 		f.Port = 22
 	}
@@ -72,7 +73,7 @@ func connect(f Frame) (*Session, io.Reader, error) {
 
 	authMethod, err := resolveAuthMethod(f)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	cfg := &ssh.ClientConfig{
@@ -86,41 +87,41 @@ func connect(f Frame) (*Session, io.Reader, error) {
 
 	client, err := ssh.Dial("tcp", net.JoinHostPort(f.Host, strconv.Itoa(f.Port)), cfg)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	shell, err := client.NewSession()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	if err := shell.RequestPty("xterm", rows, cols, nil); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	shellStdin, err := shell.StdinPipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	shellStdout, err := shell.StdoutPipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	if err := shell.Shell(); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	return &Session{id: f.SessionId, client: client, shell: shell, shellStdin: shellStdin}, shellStdout, nil
+	return &Session{id: f.SessionId, client: client, shell: shell, shellStdin: shellStdin, shellStdout: shellStdout}, nil
 
 }
 
-func (s *Session) ReadShellOutput(shellStdout io.Reader) {
+func (s *Session) ReadShellOutput() {
 	buf := make([]byte, 4096)
 
 	for {
-		n, err := shellStdout.Read(buf)
+		n, err := s.shellStdout.Read(buf)
 
 		if n > 0 {
 			send(Frame{

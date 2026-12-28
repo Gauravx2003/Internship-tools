@@ -45,7 +45,7 @@ func (m *Manager) Open(f Frame) {
 	m.lastActivity = time.Now()
 	m.mu.Unlock()
 
-	s, shellStdout, err := connect(f)
+	s, err := connect(f)
 
 	m.mu.Lock()
 	m.pending--
@@ -62,7 +62,7 @@ func (m *Manager) Open(f Frame) {
 
 	send(Frame{Type: "state", SessionId: f.SessionId, Message: "Connected"})
 
-	s.ReadShellOutput(shellStdout)
+	s.ReadShellOutput()
 
 	log.Println("Closing Session by unblocking shell reading:", f.SessionId)
 
