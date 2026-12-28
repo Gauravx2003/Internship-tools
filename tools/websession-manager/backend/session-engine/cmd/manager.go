@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"net"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 type Manager struct {
@@ -13,10 +18,20 @@ type Manager struct {
 	mu           sync.Mutex
 	lastActivity time.Time
 	stopping     bool
+
+	pendingKeys        map[string]chan bool
+	pendingConnections map[string]context.CancelFunc
 }
 
 func NewManager(max int) *Manager {
-	return &Manager{sessions: make(map[string]*Session), max: max, lastActivity: time.Now()}
+
+	return &Manager{
+		sessions:           make(map[string]*Session),
+		max:                max,
+		lastActivity:       time.Now(),
+		pendingKeys:        make(map[string]chan bool),
+		pendingConnections: make(map[string]context.CancelFunc),
+	}
 }
 
 func (m *Manager) Open(f Frame) {
@@ -38,41 +53,123 @@ func (m *Manager) Open(f Frame) {
 	if len(m.sessions)+m.pending >= m.max {
 		m.mu.Unlock()
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: "Too many sessions"})
+		send(Frame{Type: "closed", SessionId: f.SessionId})
 		return
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+
+	m.pendingConnections[f.SessionId] = cancel
 	m.pending++
 	m.lastActivity = time.Now()
+
 	m.mu.Unlock()
 
-	s, err := connect(f)
+	go func() {
+
+		defer cancel()
+
+		s, err := connect(f, func(
+			hostname string,
+			remote net.Addr,
+			publicKey ssh.PublicKey,
+		) error {
+			return m.VerifyHostKey(ctx, f, publicKey)
+		})
+
+		m.mu.Lock()
+		delete(m.pendingConnections, f.SessionId)
+		m.pending--
+		m.lastActivity = time.Now()
+
+		if err == nil && ctx.Err() != nil {
+			s.Close()
+			err = ctx.Err()
+		}
+
+		if err == nil {
+			m.sessions[f.SessionId] = s
+		}
+
+		m.mu.Unlock()
+
+		if err != nil {
+			send(Frame{Type: "error", SessionId: f.SessionId, Message: err.Error()})
+
+			send(Frame{Type: "closed", SessionId: f.SessionId, Message: err.Error()})
+
+			return
+		}
+
+		send(Frame{Type: "state", SessionId: f.SessionId, Message: "Connected"})
+
+		s.ReadShellOutput()
+
+		m.mu.Lock()
+		delete(m.sessions, f.SessionId)
+		m.lastActivity = time.Now()
+		m.mu.Unlock()
+
+		s.Close()
+
+		send(Frame{Type: "closed", SessionId: f.SessionId, Message: "Session Closed"})
+	}()
+}
+
+func (m *Manager) VerifyHostKey(ctx context.Context, f Frame, publicKey ssh.PublicKey) error {
+
+	decision := make(chan bool, 1)
 
 	m.mu.Lock()
-	m.pending--
-	m.lastActivity = time.Now()
-	if err == nil {
-		m.sessions[f.SessionId] = s
-	}
+	m.pendingKeys[f.SessionId] = decision
 	m.mu.Unlock()
 
-	if err != nil {
-		send(Frame{Type: "error", SessionId: f.SessionId, Message: err.Error()})
+	defer func() {
+		m.mu.Lock()
+		delete(m.pendingKeys, f.SessionId)
+		m.mu.Unlock()
+	}()
+
+	send(
+		Frame{
+			Type:        "host_key",
+			SessionId:   f.SessionId,
+			Algorithm:   publicKey.Type(),
+			Host:        f.Host,
+			Port:        f.Port,
+			Fingerprint: ssh.FingerprintSHA256(publicKey),
+		})
+
+	select {
+	case accepted := <-decision:
+		if !accepted {
+			return errors.New("host Key Verification failed")
+		}
+
+		return ctx.Err()
+
+	case <-ctx.Done():
+		return ctx.Err()
+
+	case <-time.After(60 * time.Second):
+		return errors.New("timeout for host key verification")
+	}
+}
+
+func (m *Manager) HandleHostKeyReply(f Frame) {
+	m.mu.Lock()
+	decision := m.pendingKeys[f.SessionId]
+	m.mu.Unlock()
+
+	if decision == nil {
 		return
 	}
 
-	send(Frame{Type: "state", SessionId: f.SessionId, Message: "Connected"})
+	select {
+	case decision <- f.Accepted:
 
-	s.ReadShellOutput()
-
-	log.Println("Closing Session by unblocking shell reading:", f.SessionId)
-
-	m.mu.Lock()
-	delete(m.sessions, f.SessionId)
-	m.lastActivity = time.Now()
-	m.mu.Unlock()
-
-	s.Close()
-	send(Frame{Type: "closed", SessionId: f.SessionId, Message: "Session closed"})
+	default:
+	}
 }
 
 func (m *Manager) stopIfIdle(timeout time.Duration) bool {
@@ -120,14 +217,18 @@ func (m *Manager) Close(id string) {
 	log.Println("Entering close method to clear session : " + id)
 
 	m.mu.Lock()
-	defer m.mu.Unlock()
 
-	if s, ok := m.sessions[id]; ok {
+	cancel := m.pendingConnections[id]
+	s := m.sessions[id]
 
-		log.Println("Closing session explicitly : " + id)
+	m.mu.Unlock()
 
+	if cancel != nil {
+		cancel()
+	}
+
+	if s != nil {
 		s.Close()
-		send(Frame{Type: "closed", SessionId: id, Message: "Session closed"})
 	}
 }
 
@@ -137,6 +238,10 @@ func (m *Manager) CloseAll() {
 	list := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
 		list = append(list, s)
+	}
+
+	for _, cancel := range m.pendingConnections {
+		cancel()
 	}
 
 	for _, s := range m.sessions {

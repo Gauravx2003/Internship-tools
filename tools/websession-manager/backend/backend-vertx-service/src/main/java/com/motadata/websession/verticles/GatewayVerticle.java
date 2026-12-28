@@ -23,6 +23,7 @@ import com.motadata.websession.modules.credentials.service.CredentialServiceImpl
 import com.motadata.websession.modules.hosts.handler.HostHandler;
 import com.motadata.websession.modules.hosts.handler.HostRouter;
 import com.motadata.websession.modules.hosts.repository.HostRepository;
+import com.motadata.websession.modules.hosts.repository.PgHostKeyRepository;
 import com.motadata.websession.modules.hosts.repository.PgHostRepository;
 import com.motadata.websession.modules.hosts.service.HostService;
 import com.motadata.websession.modules.hosts.service.HostServiceImpl;
@@ -59,10 +60,14 @@ public class GatewayVerticle extends VerticleBase
 
   private CredentialService credentialService;
 
+  private PgHostKeyRepository hostKeyRepository;
+
   private HostService hostService;
 
   // sessionId -> consumer of that session's engine output. Only touched on this event loop.
   private final Map<String, MessageConsumer<JsonObject>> outputConsumers = new HashMap<>();
+
+  private final Map<String, JsonObject> pendingHostKeys = new HashMap<>();
 
   @Override
   public Future<?> start()
@@ -115,6 +120,8 @@ public class GatewayVerticle extends VerticleBase
 
     Future<Void> dbFuture = dbPool != null ? dbPool.close() : Future.succeededFuture();
 
+    pendingHostKeys.clear();
+
     return Future.all(serverFuture, dbFuture);
   }
 
@@ -134,6 +141,7 @@ public class GatewayVerticle extends VerticleBase
     this.credentialService = new CredentialServiceImpl(vertx, credentialRepository, config);
     this.hostService = new HostServiceImpl(hostRepository, credentialService);
     KeyService keyService = new KeyServiceImpl(vertx, credentialService);
+    this.hostKeyRepository = new PgHostKeyRepository(dbPool);
 
     // Middleware
     SessionAuthMiddleware sessionAuthMiddleware = new SessionAuthMiddleware(authService);
@@ -228,17 +236,32 @@ public class GatewayVerticle extends VerticleBase
     System.out.println("[WS] Client connected for session: " + sessionId);
 
     // Engine -> browser
-    MessageConsumer<JsonObject> consumer = vertx.eventBus().consumer(EventBusAddresses.clientSessionOut(sessionId), message ->
-    {
-      JsonObject frame = message.body();
-
-      ws.writeTextMessage(frame.encode());
-
-      if ("closed".equals(frame.getString("type")))
+    MessageConsumer<JsonObject> consumer = vertx.eventBus()
+      .consumer(EventBusAddresses.clientSessionOut(sessionId), message ->
       {
-        ws.close((short) 1000, "Received Exit status from remote SSH shell");
-      }
-    });
+        JsonObject frame = message.body();
+
+        String type = frame.getString("type");
+
+        if ("host_key".equals(type))
+        {
+          verifyHostKey(userId, sessionId, frame, ws);
+          return;
+        }
+
+        if ("closed".equals(type))
+        {
+          pendingHostKeys.remove(sessionId);
+
+          ws.writeTextMessage(frame.encode())
+            .onComplete(result ->
+              ws.close((short) 1000, "SSH session closed"));
+
+          return;
+        }
+
+        ws.writeTextMessage(frame.encode());
+      });
 
 
     outputConsumers.put(sessionId, consumer);
@@ -297,6 +320,8 @@ public class GatewayVerticle extends VerticleBase
 
           case "resize" -> vertx.eventBus().send(EventBusAddresses.ENGINE_RESIZE, json);
 
+          case "host_key_reply" -> handleHostKeyReply(userId, sessionId, json, ws);
+
           default ->
           {
           }
@@ -317,6 +342,8 @@ public class GatewayVerticle extends VerticleBase
       System.out.println("[WS] closed code=" + ws.closeStatusCode() + " reason=" + ws.closeReason());
 
       MessageConsumer<JsonObject> removed = outputConsumers.remove(sessionId);
+
+      pendingHostKeys.remove(sessionId);
 
       if (removed != null)
       {
@@ -470,6 +497,140 @@ public class GatewayVerticle extends VerticleBase
         }
 
         return resolveCredential(userId, json);
+      });
+  }
+
+  private void sendHostKeyReply(String sessionId, boolean accepted)
+  {
+
+    System.out.println("[GATEWAY] Host key decision: " + accepted
+      + ", sessionId: " + sessionId);
+
+    vertx.eventBus().send(
+      EventBusAddresses.ENGINE_HOST_KEY_REPLY,
+      new JsonObject()
+        .put("sessionId", sessionId)
+        .put("accepted", accepted)
+    );
+  }
+
+  private boolean matchesHostKey(JsonObject stored, JsonObject received)
+  {
+
+    return stored.getString("algorithm")
+      .equals(received.getString("algorithm"))
+      && stored.getString("fingerprint")
+      .equals(received.getString("fingerprint"));
+  }
+
+  private void verifyHostKey(
+    Long userId,
+    String sessionId,
+    JsonObject frame,
+    ServerWebSocket ws)
+  {
+
+    String host = frame.getString("host");
+    int port = frame.getInteger("port", 22);
+
+    hostKeyRepository.find(userId, host, port)
+      .onSuccess(stored -> {
+
+        if (ws.isClosed())
+        {
+          return;
+        }
+
+        if (stored.isEmpty())
+        {
+          pendingHostKeys.put(sessionId, frame.copy());
+
+          ws.writeTextMessage(frame.encode());
+
+          return;
+        }
+
+        boolean matches = matchesHostKey(stored.get(), frame);
+
+        if (!matches)
+        {
+          ws.writeTextMessage(new JsonObject()
+            .put("type", "error")
+            .put("sessionId", sessionId)
+            .put("message",
+              "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!")
+            .encode());
+        }
+
+        sendHostKeyReply(sessionId, matches);
+
+      })
+      .onFailure(err -> {
+
+        System.err.println(
+          "[HOST KEY] Verification failed: " + err.getMessage());
+
+        sendHostKeyReply(sessionId, false);
+      });
+  }
+
+  private void handleHostKeyReply(
+    Long userId,
+    String sessionId,
+    JsonObject json,
+    ServerWebSocket ws)
+  {
+
+    System.out.println("[GATEWAY] Browser reply: " + json.encode());
+
+    JsonObject pending = pendingHostKeys.remove(sessionId);
+
+    if (pending == null)
+    {
+      return;
+    }
+
+    if (!json.getBoolean("accepted", false))
+    {
+      sendHostKeyReply(sessionId, false);
+      return;
+    }
+
+    String host = pending.getString("host");
+    int port = pending.getInteger("port", 22);
+    String algorithm = pending.getString("algorithm");
+    String fingerprint = pending.getString("fingerprint");
+
+    hostKeyRepository.trust(
+        userId, host, port, algorithm, fingerprint)
+      .compose(inserted -> {
+
+        System.out.println("[DB] Host key inserted: " + inserted);
+
+        if (inserted)
+        {
+          return Future.succeededFuture(true);
+        }
+
+        return hostKeyRepository.find(userId, host, port)
+          .map(stored -> stored.isPresent()
+            && matchesHostKey(stored.get(), pending));
+
+      })
+      .onSuccess(accepted -> {
+
+        if (!ws.isClosed())
+        {
+          sendHostKeyReply(sessionId, accepted);
+        }
+
+      })
+      .onFailure(err -> {
+
+        System.err.println(
+          "[HOST KEY] Failed to store key: " + err.getMessage());
+
+        sendHostKeyReply(sessionId, false);
       });
   }
 

@@ -50,7 +50,7 @@ func main() {
 
 		switch f.Type {
 		case "open":
-			go m.Open(f)
+			m.Open(f)
 
 		case "input":
 			m.Input(f)
@@ -60,6 +60,9 @@ func main() {
 
 		case "close":
 			m.Close(f.SessionId)
+
+		case "host_key_reply":
+			m.HandleHostKeyReply(f)
 
 		default:
 			log.Println("Unknown type:", f.Type)
