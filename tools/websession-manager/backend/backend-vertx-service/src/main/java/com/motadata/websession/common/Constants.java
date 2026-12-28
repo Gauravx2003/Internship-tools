@@ -33,6 +33,8 @@ public final class Constants
 
   public static final String ENV_ENGINE_MAX_SESSIONS_PER_PROC = "ENGINE_MAX_SESSIONS_PER_PROC";
 
+  public static final String ENV_IDLE_TIMER = "IDLE_TIMER";
+
   public static final String ENV_ENGINE_BINARY_PATH = "ENGINE_BINARY_PATH";
 
   public static final String ENV_REFRESH_TOKEN_TTL_DAYS =
@@ -85,8 +87,6 @@ public final class Constants
   public static final String CONTENT_TYPE_JSON = "application/json";
 
   public static final String AUTH_COOKIE_NAME = "WEBSESSION_ID";
-
-  public static final String BEARER_PREFIX = "Bearer ";
 
   public static final String PATH_PARAM_ID = "id";
 
@@ -158,7 +158,4 @@ public final class Constants
 
   public static final String POST_CONNECT_SCRIPT = "post.connect.script";
 
-  public static final String LOGGING_ENABLED = "logging.enabled";
-
-  public static final String AGENT_ID = "agent.id";
 }

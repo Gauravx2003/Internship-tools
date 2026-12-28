@@ -230,7 +230,7 @@ public class AuthServiceImpl implements AuthService
   {
 
     return new JsonObject()
-      .put(Constants.ID, user.getLong(Constants.ID))
+      //.put(Constants.ID, user.getLong(Constants.ID))
       .put(Constants.USERNAME, user.getString(Constants.USERNAME))
       .put(Constants.CREATED_AT, user.getString(Constants.CREATED_AT));
   }

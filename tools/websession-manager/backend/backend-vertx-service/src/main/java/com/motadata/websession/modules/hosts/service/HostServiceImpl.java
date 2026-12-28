@@ -51,7 +51,8 @@ public class HostServiceImpl implements HostService
     @Override
     public Future<JsonObject> get(Long userId, Long id)
     {
-        return hostRepository.findById(userId, id).compose(this::orNotFound);
+        return hostRepository.findById(userId, id).compose(host ->
+          host.isPresent() ? Future.succeededFuture(host.get()): Future.failedFuture(notFound()));
     }
 
     @Override
@@ -71,7 +72,8 @@ public class HostServiceImpl implements HostService
             .validate()
             .compose(valid -> verifyCredential(userId, payload.getLong(Constants.CREDENTIAL_ID)))
             .compose(credentialId -> hostRepository.update(userId, id, toHostRecord(payload, credentialId)))
-            .compose(this::orNotFound);
+            .compose(host -> host.isPresent() ?
+              Future.succeededFuture(host.get()):Future.failedFuture(notFound()));
     }
 
     @Override
@@ -90,7 +92,7 @@ public class HostServiceImpl implements HostService
             return verifyCredential(userId, credentialId);
         }
 
-        String username = JsonUtil.trimmed(payload, Constants.USERNAME);
+        String username = payload.getString(Constants.USERNAME);
 
         String password = payload.getString(Constants.PASSWORD);
 
@@ -105,7 +107,7 @@ public class HostServiceImpl implements HostService
         }
 
         JsonObject credential = new JsonObject()
-            .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME) + " Credential")
+            .put(Constants.NAME, payload.getString(Constants.NAME) + " Credential")
             .put(Constants.USERNAME, username)
             .put(Constants.AUTH_TYPE, Constants.AUTH_TYPE_PASSWORD)
             .put(Constants.SECRET, password);
@@ -129,22 +131,16 @@ public class HostServiceImpl implements HostService
     private JsonObject toHostRecord(JsonObject payload, Long credentialId)
     {
         return new JsonObject()
-            .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
-            .put(Constants.ADDRESS, JsonUtil.trimmed(payload, Constants.ADDRESS))
+            .put(Constants.NAME, payload.getString(Constants.NAME))
+            .put(Constants.ADDRESS, payload.getString(Constants.ADDRESS))
             .put(Constants.PORT, payload.getInteger(Constants.PORT))
             .put(Constants.CREDENTIAL_ID, credentialId)
             .put(Constants.COLOR, payload.getString(Constants.COLOR))
             .put(Constants.TAGS, payload.getString(Constants.TAGS))
             .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE))
-            .put(Constants.POST_CONNECT_SCRIPT, payload.getString(Constants.POST_CONNECT_SCRIPT))
-            .put(Constants.LOGGING_ENABLED, payload.getBoolean(Constants.LOGGING_ENABLED))
-            .put(Constants.AGENT_ID, payload.getString(Constants.AGENT_ID));
+            .put(Constants.POST_CONNECT_SCRIPT, payload.getString(Constants.POST_CONNECT_SCRIPT));
     }
 
-    private Future<JsonObject> orNotFound(Optional<JsonObject> host)
-    {
-        return host.isPresent() ? Future.succeededFuture(host.get()) : Future.failedFuture(notFound());
-    }
 
     private static ApiException notFound()
     {

@@ -29,6 +29,7 @@ public class SessionEngineVerticle extends VerticleBase
   // Only touched on this verticle's event loop, so a plain list is enough
   private final List<EngineProcess> pool = new ArrayList<>();
 
+  //Hashmap for O(1) lookup to find the prcoess mapped to a sessionId
   private final Map<String, EngineProcess> sessionToProcess = new ConcurrentHashMap<>();
 
   @Override
@@ -86,8 +87,6 @@ public class SessionEngineVerticle extends VerticleBase
 
       JsonObject frame = request.copy().put("type", "open");
 
-      System.out.println("Sending Open Frame: "+frame);
-
       process.writeToGoProcess(frame)
         .onSuccess(res ->
         {
@@ -125,11 +124,6 @@ public class SessionEngineVerticle extends VerticleBase
     }
 
     JsonObject frame = new JsonObject().put("type", type).put("sessionId", sessionId);
-
-    System.out.println("Sending Frame: " + frame);
-
-//    String encodedData = Base64.getEncoder().encodeToString(body.getString("data").getBytes(StandardCharsets.UTF_8));
-//    System.out.println("Encoded Data: " + encodedData);
 
     switch (type)
     {
@@ -175,7 +169,7 @@ public class SessionEngineVerticle extends VerticleBase
       }
     }
 
-    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, this::removeSession);
+    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, config.getIdleTimer(), this::removeSession);
 
     pool.add(fresh);
 

@@ -42,11 +42,6 @@ public class SessionAuthMiddleware implements Handler<RoutingContext>
 
         Cookie cookie = ctx.request().getCookie(Constants.AUTH_COOKIE_NAME);
 
-        if (authorization != null && authorization.regionMatches(true, 0, Constants.BEARER_PREFIX, 0, Constants.BEARER_PREFIX.length()))
-        {
-            return authorization.substring(Constants.BEARER_PREFIX.length()).trim();
-        }
-
         return cookie != null ? cookie.getValue() : null;
     }
 }

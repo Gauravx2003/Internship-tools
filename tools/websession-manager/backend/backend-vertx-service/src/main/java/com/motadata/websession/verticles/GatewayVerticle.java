@@ -80,14 +80,16 @@ public class GatewayVerticle extends VerticleBase
         .setMaxWebSocketFrameSize(64 * 1024)
         .setMaxWebSocketMessageSize(64 * 1024)
       )
-      .webSocketHandshakeHandler(this::handleWebSocketHandshake)// ek frame
+      .webSocketHandshakeHandler(this::handleWebSocketHandshake)   //Handing HTTPS to Websocket upgrade
       .requestHandler(appRouter)
       .listen(config.getHttpPort())
       .onSuccess(server ->
       {
         this.httpServer = server;
 
-        int port = server.actualPort();
+        //int port = server.actualPort();
+
+        int port = config.getHttpPort();
 
 
         System.out.println("===================================================");
@@ -189,15 +191,6 @@ public class GatewayVerticle extends VerticleBase
   private String extractWebSocketToken(ServerWebSocketHandshake handshake)
   {
 
-    String authorization = handshake.headers().get(HttpHeaders.AUTHORIZATION);
-
-    if (authorization != null
-      && authorization.regionMatches(true, 0, Constants.BEARER_PREFIX,
-      0, Constants.BEARER_PREFIX.length()))
-    {
-      return authorization.substring(Constants.BEARER_PREFIX.length()).trim();
-    }
-
     String cookies = handshake.headers().get(HttpHeaders.COOKIE);
 
     if (cookies != null)
@@ -243,10 +236,10 @@ public class GatewayVerticle extends VerticleBase
 
       if ("closed".equals(frame.getString("type")))
       {
-
         ws.close((short) 1000, "Received Exit status from remote SSH shell");
       }
     });
+
 
     outputConsumers.put(sessionId, consumer);
 

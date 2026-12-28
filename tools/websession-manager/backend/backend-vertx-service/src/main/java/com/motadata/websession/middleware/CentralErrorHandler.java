@@ -48,8 +48,6 @@ public class CentralErrorHandler implements Handler<RoutingContext>
 
             .put("message", errorMessage)
 
-            .put("details", new JsonArray())
-
             .put("requestId", requestId);
 
         JsonObject responseJson = new JsonObject().put("error", errorObj);

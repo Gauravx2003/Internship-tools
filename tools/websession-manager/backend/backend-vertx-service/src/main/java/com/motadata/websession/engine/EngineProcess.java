@@ -34,11 +34,11 @@ public class EngineProcess
   private final BiConsumer<String, EngineProcess> onSessionClosed;
 
 
-  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
+  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions,int idleTimer, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
   {
 
     File logFile = new File("debug.log");
-    Duration idle = Duration.ofSeconds(5);
+    Duration idle = Duration.ofSeconds(idleTimer);
 
     System.out.println("Max Sessions are : " + maxSessions);
 
@@ -85,7 +85,7 @@ public class EngineProcess
   }
 
   /**
-   * Closing stdin gives Go an EOF, and it closes its sessions and exits by itself.
+   Closing stdin gives Go an EOF, and it closes its sessions and exits by itself.
    */
   public void shutdown()
   {
@@ -122,11 +122,6 @@ public class EngineProcess
         }
 
         String sessionId = frame.getString("sessionId");
-
-        if (sessionId == null || sessionId.isEmpty())
-        {
-          continue;   // process-level frame such as "ready"
-        }
 
         vertx.eventBus().send(EventBusAddresses.clientSessionOut(sessionId), frame);
 

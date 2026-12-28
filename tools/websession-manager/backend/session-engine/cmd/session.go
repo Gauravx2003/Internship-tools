@@ -35,8 +35,6 @@ type Session struct {
 
 func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 
-	log.Println("Resolving auth method", f.PrivateKey)
-
 	switch f.AuthType {
 	case "", "password":
 		return ssh.Password(f.Password), nil
@@ -46,6 +44,9 @@ func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse private key: %v", err)
 		}
+
+		log.Printf("SSH key fingerprint: %s",
+			ssh.FingerprintSHA256(signer.PublicKey()))
 
 		return ssh.PublicKeys(signer), nil
 

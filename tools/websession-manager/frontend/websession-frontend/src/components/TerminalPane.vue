@@ -85,9 +85,6 @@ function handleFrame(frame) {
 
     case 'output':
       try {
-
-
-
         terminal.write(decodeTerminalOutput(frame.data))
       } catch {
         writeMessage('[Error] Invalid terminal output')
@@ -227,7 +224,11 @@ onMounted(() => {
 
   terminal.onData((data) => {
     if (connected && viewActive && props.active) {
-      terminalSocket?.sendInput(data)
+      const sent = terminalSocket?.sendInput(data)
+
+      if (!sent) {
+        writeMessage('[ERROR] Unable to send input. Payload too large or connection unavailable')
+      }
     }
   })
 

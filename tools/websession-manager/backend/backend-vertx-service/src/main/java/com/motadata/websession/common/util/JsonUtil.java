@@ -9,20 +9,6 @@ public final class JsonUtil
     {
     }
 
-    /**
-     * Returns the trimmed string value of the key, or null when it is missing or blank.
-     */
-    public static String trimmed(JsonObject json, String key)
-    {
-        String value = json.getString(key);
-
-        if (value == null || value.isBlank())
-        {
-            return null;
-        }
-
-        return value.trim();
-    }
 
     /**
      * Returns true when the given value is a positive integer or long.
@@ -42,6 +28,10 @@ public final class JsonUtil
         if (value == null)
         {
             return null;
+        }
+
+        if(!(value instanceof Integer || value instanceof Long) || ((Number)value).longValue()<=0){
+          throw new IllegalArgumentException("Invalid "+key);
         }
 
         if (!isPositiveId(value))

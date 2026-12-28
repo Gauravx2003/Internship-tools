@@ -15,117 +15,132 @@ import java.util.Base64;
 public class SshKeyGenerator
 {
 
-    public static JsonObject generateEd25519(String comment) throws Exception
+  public static JsonObject generateEd25519(String comment) throws Exception
+  {
+
+    KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519");
+
+    KeyPair keyPair = kpg.generateKeyPair();
+
+    byte[] encodedX509 = keyPair.getPublic().getEncoded();
+
+    byte[] rawPublicKey = Arrays.copyOfRange(encodedX509, 12, 44);
+
+    ByteArrayOutputStream wireStream = new ByteArrayOutputStream();
+
+    writeString(wireStream, "ssh-ed25519");
+
+    writeBytes(wireStream, rawPublicKey);
+
+    byte[] wireBytes = wireStream.toByteArray();
+
+    String commentStr = comment != null && !comment.trim().isEmpty() ? comment.trim() : "user@websession";
+
+    String publicKey = "ssh-ed25519 " + Base64.getEncoder().encodeToString(wireBytes) + " " + commentStr;
+
+    String fingerprint = computeSha256Fingerprint(wireBytes);
+
+    String privateKeyPem = formatPkcs8Pem(keyPair.getPrivate().getEncoded());
+
+    return new JsonObject()
+
+      .put("type", "ed25519")
+
+      .put("public.key", publicKey)
+
+      .put("fingerprint", fingerprint)
+
+      .put("private.key", privateKeyPem);
+  }
+
+  public static JsonObject generateRsa(int keySize, String comment) throws Exception
+  {
+
+    int validKeySize = keySize >= 2048 ? keySize : 3072;
+
+    if (keySize != 2048 &&
+      keySize != 3072 &&
+      keySize != 4096)
     {
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519");
-
-        KeyPair keyPair = kpg.generateKeyPair();
-
-        byte[] encodedX509 = keyPair.getPublic().getEncoded();
-
-        byte[] rawPublicKey = Arrays.copyOfRange(encodedX509, 12, 44);
-
-        ByteArrayOutputStream wireStream = new ByteArrayOutputStream();
-
-        writeString(wireStream, "ssh-ed25519");
-
-        writeBytes(wireStream, rawPublicKey);
-
-        byte[] wireBytes = wireStream.toByteArray();
-
-        String commentStr = comment != null && !comment.trim().isEmpty() ? comment.trim() : "user@websession";
-
-        String publicKey = "ssh-ed25519 " + Base64.getEncoder().encodeToString(wireBytes) + " " + commentStr;
-
-        String fingerprint = computeSha256Fingerprint(wireBytes);
-
-        String privateKeyPem = formatPkcs8Pem(keyPair.getPrivate().getEncoded());
-
-        return new JsonObject()
-
-            .put("type", "ed25519")
-
-            .put("public.key", publicKey)
-
-            .put("fingerprint", fingerprint)
-
-            .put("private.key", privateKeyPem);
+      throw new IllegalArgumentException(
+        "Unsupported RSA key size"
+      );
     }
 
-    public static JsonObject generateRsa(int keySize, String comment) throws Exception
-    {
-        int validKeySize = keySize >= 2048 ? keySize : 3072;
+    KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
 
-        KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
+    kpg.initialize(validKeySize);
 
-        kpg.initialize(validKeySize);
+    KeyPair keyPair = kpg.generateKeyPair();
 
-        KeyPair keyPair = kpg.generateKeyPair();
+    RSAPublicKey rsaPublic = (RSAPublicKey) keyPair.getPublic();
 
-        RSAPublicKey rsaPublic = (RSAPublicKey) keyPair.getPublic();
+    ByteArrayOutputStream wireStream = new ByteArrayOutputStream();
 
-        ByteArrayOutputStream wireStream = new ByteArrayOutputStream();
+    writeString(wireStream, "ssh-rsa");
 
-        writeString(wireStream, "ssh-rsa");
+    writeBytes(wireStream, rsaPublic.getPublicExponent().toByteArray());
 
-        writeBytes(wireStream, rsaPublic.getPublicExponent().toByteArray());
+    writeBytes(wireStream, rsaPublic.getModulus().toByteArray());
 
-        writeBytes(wireStream, rsaPublic.getModulus().toByteArray());
+    byte[] wireBytes = wireStream.toByteArray();
 
-        byte[] wireBytes = wireStream.toByteArray();
+    String commentStr = comment != null && !comment.trim().isEmpty() ? comment.trim() : "user@websession";
 
-        String commentStr = comment != null && !comment.trim().isEmpty() ? comment.trim() : "user@websession";
+    String publicKey = "ssh-rsa " + Base64.getEncoder().encodeToString(wireBytes) + " " + commentStr;
 
-        String publicKey = "ssh-rsa " + Base64.getEncoder().encodeToString(wireBytes) + " " + commentStr;
+    String fingerprint = computeSha256Fingerprint(wireBytes);
 
-        String fingerprint = computeSha256Fingerprint(wireBytes);
+    String privateKeyPem = formatPkcs8Pem(keyPair.getPrivate().getEncoded());
 
-        String privateKeyPem = formatPkcs8Pem(keyPair.getPrivate().getEncoded());
+    return new JsonObject()
 
-        return new JsonObject()
+      .put("type", "rsa")
 
-            .put("type", "rsa")
+      .put("keySize", validKeySize)
 
-            .put("keySize", validKeySize)
+      .put("public.key", publicKey)
 
-            .put("public.key", publicKey)
+      .put("fingerprint", fingerprint)
 
-            .put("fingerprint", fingerprint)
+      .put("private.key", privateKeyPem);
+  }
 
-            .put("private.key", privateKeyPem);
-    }
+  private static String computeSha256Fingerprint(byte[] wireBytes) throws Exception
+  {
 
-    private static String computeSha256Fingerprint(byte[] wireBytes) throws Exception
-    {
-        MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+    MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
 
-        byte[] digest = sha256.digest(wireBytes);
+    byte[] digest = sha256.digest(wireBytes);
 
-        return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest);
-    }
+    return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest);
+  }
 
-    private static String formatPkcs8Pem(byte[] encodedPrivateKey)
-    {
-        String base64 = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(encodedPrivateKey);
+  private static String formatPkcs8Pem(byte[] encodedPrivateKey)
+  {
 
-        return "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----\n";
-    }
+    String base64 = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(encodedPrivateKey);
 
-    private static void writeString(ByteArrayOutputStream out, String s) throws IOException
-    {
-        writeBytes(out, s.getBytes(StandardCharsets.UTF_8));
-    }
+    return "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----\n";
+  }
 
-    private static void writeBytes(ByteArrayOutputStream out, byte[] b) throws IOException
-    {
-        out.write((b.length >>> 24) & 0xFF);
+  private static void writeString(ByteArrayOutputStream out, String s) throws IOException
+  {
 
-        out.write((b.length >>> 16) & 0xFF);
+    writeBytes(out, s.getBytes(StandardCharsets.UTF_8));
+  }
 
-        out.write((b.length >>> 8) & 0xFF);
+  private static void writeBytes(ByteArrayOutputStream out, byte[] b) throws IOException
+  {
 
-        out.write(b.length & 0xFF);
+    out.write((b.length >>> 24) & 0xFF);
 
-        out.write(b);
-    }
+    out.write((b.length >>> 16) & 0xFF);
+
+    out.write((b.length >>> 8) & 0xFF);
+
+    out.write(b.length & 0xFF);
+
+    out.write(b);
+  }
 }

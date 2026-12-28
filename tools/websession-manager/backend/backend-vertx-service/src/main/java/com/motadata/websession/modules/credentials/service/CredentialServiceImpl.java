@@ -46,8 +46,8 @@ public class CredentialServiceImpl implements CredentialService
             .validate()
             .compose(valid -> encrypt(payload.getString(Constants.SECRET)))
             .compose(encryptedSecret -> credentialRepository.create(userId, new JsonObject()
-                .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
-                .put(Constants.USERNAME, JsonUtil.trimmed(payload, Constants.USERNAME))
+                .put(Constants.NAME, payload.getString(Constants.NAME))
+                .put(Constants.USERNAME, payload.getString(Constants.USERNAME))
                 .put(Constants.AUTH_TYPE, payload.getString(Constants.AUTH_TYPE, Constants.AUTH_TYPE_PASSWORD))
                 .put(Constants.ENCRYPTED_SECRET, encryptedSecret)));
     }
@@ -55,7 +55,8 @@ public class CredentialServiceImpl implements CredentialService
     @Override
     public Future<JsonObject> get(Long userId, Long id)
     {
-        return credentialRepository.findById(userId, id).compose(this::orNotFound);
+        return credentialRepository.findById(userId, id).compose(credential ->
+          credential.isPresent() ? Future.succeededFuture(credential.get()) : Future.failedFuture(notFound()));
     }
 
     @Override
@@ -75,11 +76,12 @@ public class CredentialServiceImpl implements CredentialService
             .validate()
             .compose(valid -> payload.containsKey(Constants.SECRET) ? encrypt(payload.getString(Constants.SECRET)) : Future.<String>succeededFuture())
             .compose(encryptedSecret -> credentialRepository.update(userId, id, new JsonObject()
-                .put(Constants.NAME, JsonUtil.trimmed(payload, Constants.NAME))
-                .put(Constants.USERNAME, JsonUtil.trimmed(payload, Constants.USERNAME))
+                .put(Constants.NAME, payload.getString(Constants.NAME))
+                .put(Constants.USERNAME, payload.getString(Constants.USERNAME))
                 .put(Constants.AUTH_TYPE, payload.getString(Constants.AUTH_TYPE))
                 .put(Constants.ENCRYPTED_SECRET, encryptedSecret)))
-            .compose(this::orNotFound);
+            .compose(credential ->
+              credential.isPresent() ? Future.succeededFuture(credential.get()) : Future.failedFuture(notFound()));
     }
 
     @Override
@@ -102,10 +104,6 @@ public class CredentialServiceImpl implements CredentialService
         return vertx.executeBlocking(() -> AesGcmEncryption.encrypt(secret, encryptionKey), false);
     }
 
-    private Future<JsonObject> orNotFound(Optional<JsonObject> credential)
-    {
-        return credential.isPresent() ? Future.succeededFuture(credential.get()) : Future.failedFuture(notFound());
-    }
 
     private static ApiException notFound()
     {

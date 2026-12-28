@@ -47,7 +47,7 @@ public final class HttpUtil
 
   public static Long pathId(RoutingContext ctx)
   {
-    String rawId = ctx.pathParam("id");
+    String rawId = ctx.pathParam(Constants.ID);
 
     try
     {

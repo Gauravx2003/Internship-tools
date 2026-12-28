@@ -52,6 +52,12 @@ export class TerminalSocket {
       return false
     }
 
+    const message = JSON.stringify(frame)
+
+    if (new TextEncoder().encode(message).byteLength > 64 * 1024) {
+      return false
+    }
+
     this.socket.send(JSON.stringify(frame))
 
     return true

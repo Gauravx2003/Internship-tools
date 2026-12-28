@@ -30,6 +30,8 @@ public class AppConfig
 
   private final int engineMaxSessionsPerProcess;
 
+  private final int idleTimer;
+
   private final String engineBinaryPath;
 
   public AppConfig(
@@ -44,6 +46,7 @@ public class AppConfig
     int refreshTokenTtlDays,
     String encryptionKey,
     int engineMaxSessionsPerProcess,
+    int idleTimer,
     String engineBinaryPath)
   {
 
@@ -68,6 +71,8 @@ public class AppConfig
     this.encryptionKey = encryptionKey;
 
     this.engineMaxSessionsPerProcess = engineMaxSessionsPerProcess;
+
+    this.idleTimer = idleTimer;
 
     this.engineBinaryPath = engineBinaryPath;
   }
@@ -101,6 +106,7 @@ public class AppConfig
       getInt(dotenv, Constants.ENV_REFRESH_TOKEN_TTL_DAYS, Constants.DEFAULT_REFRESH_TOKEN_TTL_DAYS),
       encryptionKey,
       getInt(dotenv, Constants.ENV_ENGINE_MAX_SESSIONS_PER_PROC, Constants.DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC),
+      getInt(dotenv, Constants.ENV_IDLE_TIMER, 5 ),
       engineBinaryPath
     );
   }
@@ -183,5 +189,9 @@ public class AppConfig
   {
 
     return engineBinaryPath;
+  }
+
+  public int getIdleTimer(){
+    return idleTimer;
   }
 }
