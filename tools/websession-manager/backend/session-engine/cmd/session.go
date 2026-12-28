@@ -82,8 +82,7 @@ func connect(f Frame) (*Session, error) {
 			authMethod,
 		},
 		Timeout:         30 * time.Second,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-	}
+		HostKeyCallback: ssh.InsecureIgnoreHostKey()}
 
 	client, err := ssh.Dial("tcp", net.JoinHostPort(f.Host, strconv.Itoa(f.Port)), cfg)
 	if err != nil {
