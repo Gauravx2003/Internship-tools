@@ -77,8 +77,6 @@ public class AuthHandler
     {
         Cookie cookie = ctx.request().getCookie(Constants.REFRESH_COOKIE_NAME);
 
-
-
         String refreshToken = cookie != null ? cookie.getValue() : null;
 
 
