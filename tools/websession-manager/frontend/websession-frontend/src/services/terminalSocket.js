@@ -79,6 +79,13 @@ export class TerminalSocket {
     })
   }
 
+    sendHostKeyReply(accepted) {
+        return this.send({
+            type: 'host_key_reply',
+            accepted,
+        })
+    }
+
   resize(cols, rows) {
     return this.send({
       type: 'resize',

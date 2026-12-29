@@ -151,7 +151,7 @@ func (m *Manager) VerifyHostKey(ctx context.Context, f Frame, publicKey ssh.Publ
 	case <-ctx.Done():
 		return ctx.Err()
 
-	case <-time.After(60 * time.Second):
+	case <-time.After(10 * time.Second):
 		return errors.New("timeout for host key verification")
 	}
 }
@@ -221,11 +221,11 @@ func (m *Manager) Close(id string) {
 	cancel := m.pendingConnections[id]
 	s := m.sessions[id]
 
-	m.mu.Unlock()
-
 	if cancel != nil {
 		cancel()
 	}
+
+	m.mu.Unlock()
 
 	if s != nil {
 		s.Close()

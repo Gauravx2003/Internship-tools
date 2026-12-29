@@ -150,6 +150,8 @@ public final class Constants
 
   public static final String CREDENTIAL_ID = "credential.id";
 
+  public static final String HOST_ID = "host.id";
+
   public static final String COLOR = "color";
 
   public static final String TAGS = "tags";

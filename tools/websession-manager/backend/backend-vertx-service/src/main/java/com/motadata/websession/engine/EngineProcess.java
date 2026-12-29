@@ -3,15 +3,14 @@ package com.motadata.websession.engine;
 import com.motadata.websession.eventbus.EventBusAddresses;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -34,7 +33,7 @@ public class EngineProcess
   private final BiConsumer<String, EngineProcess> onSessionClosed;
 
 
-  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions,int idleTimer, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
+  public EngineProcess(Vertx vertx, String binaryPath, int maxSessions, int idleTimer, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
   {
 
     File logFile = new File("debug.log");
@@ -85,7 +84,7 @@ public class EngineProcess
   }
 
   /**
-   Closing stdin gives Go an EOF, and it closes its sessions and exits by itself.
+   * Closing stdin gives Go an EOF, and it closes its sessions and exits by itself.
    */
   public void shutdown()
   {
@@ -116,8 +115,11 @@ public class EngineProcess
         try
         {
           frame = new JsonObject(line);
-        } catch (Exception e)
+        } catch (DecodeException e)
         {
+
+          System.err.println("[ENGINE] Invalid JSON frame from process: "
+            + process.pid());
           continue;
         }
 
@@ -133,19 +135,31 @@ public class EngineProcess
       }
     } catch (IOException ignored)
     {
-    }
 
-    // The Go process is gone: tell the sessions that were still on it
-    for (String sessionId : sessions)
+      if (process.isAlive())
+      {
+        System.err.println("[ENGINE] Failed to read from process: "
+          + process.pid());
+
+        ignored.printStackTrace();
+      }
+
+    }
+    finally
     {
-      vertx.eventBus().send(EventBusAddresses.clientSessionOut(sessionId), new JsonObject()
-        .put("type", "closed")
-        .put("sessionId", sessionId)
-        .put("message", "engine stopped"));
 
-      onSessionClosed.accept(sessionId, this);
+      // The Go process is gone: tell the sessions that were still on it
+      for (String sessionId : sessions)
+      {
+        vertx.eventBus().send(EventBusAddresses.clientSessionOut(sessionId), new JsonObject()
+          .put("type", "closed")
+          .put("sessionId", sessionId)
+          .put("message", "engine stopped"));
+
+        onSessionClosed.accept(sessionId, this);
+      }
+
     }
-
 
   }
 }

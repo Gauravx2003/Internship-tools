@@ -41,6 +41,9 @@ let disposed = false
 let failed = false
 let viewActive = true
 
+let awaitingHostKey = false
+let hostKeyInput = ''
+
 function updateStatus(status) {
   if (!disposed) {
     emit('status-change', status)
@@ -60,6 +63,80 @@ function fitTerminal() {
 
   if (clientHeight > 0 && clientWidth > 0) {
     fitAddon.fit()
+  }
+}
+
+function handleHostKeyInput(data) {
+  for (const char of data) {
+    if (char === '\r' || char === '\n') {
+      const answer = hostKeyInput.trim().toLowerCase()
+
+      terminal.writeln('')
+
+      if (answer !== 'yes' && answer !== 'no') {
+        hostKeyInput = ''
+
+        terminal.write("Please type 'yes' or 'no': ")
+
+        continue
+      }
+
+      awaitingHostKey = false
+      hostKeyInput = ''
+
+      const sent = terminalSocket?.sendHostKeyReply(
+          answer === 'yes',
+      )
+
+      if (!sent) {
+        failed = true
+
+        writeMessage('[Error] Unable to send host key confirmation')
+
+        updateStatus('error')
+
+        terminalSocket?.disconnect()
+        return
+      }
+
+      if (answer === 'yes') {
+        terminal.writeln('Verifying host key...')
+      } else {
+        terminal.writeln('Host key rejected.')
+      }
+
+      return
+    }
+
+    // Backspace
+    if (char === '\x7f' || char === '\b') {
+      if (hostKeyInput.length > 0) {
+        hostKeyInput = hostKeyInput.slice(0, -1)
+
+        terminal.write('\b \b')
+      }
+
+      continue
+    }
+
+    // Ctrl+C
+    if (char === '\x03') {
+      awaitingHostKey = false
+      hostKeyInput = ''
+
+      terminal.writeln('^C')
+
+      terminalSocket?.disconnect()
+
+      return
+    }
+
+    // Accept only letters
+    if (/^[a-zA-Z]$/.test(char) && hostKeyInput.length < 10) {
+      hostKeyInput += char
+
+      terminal.write(char)
+    }
   }
 }
 
@@ -94,6 +171,9 @@ function handleFrame(frame) {
     case 'error':
       writeMessage(`[Error] ${frame.message}`)
 
+      awaitingHostKey = false
+      hostKeyInput = ''
+
       if (!connected) {
         failed = true
 
@@ -103,8 +183,15 @@ function handleFrame(frame) {
       }
       break
 
+    case 'host_key':
+      showHostKeyPrompt(frame)
+      break
+
     case 'closed':
       connected = false
+
+      awaitingHostKey = false
+      hostKeyInput = ''
 
       writeMessage(`[Disconnected] ${frame.message || 'Session closed'}`)
 
@@ -172,6 +259,9 @@ async function connect() {
       onClose: () => {
         connected = false
 
+        awaitingHostKey = false
+        hostKeyInput = ''
+
         if (disposed) {
           return
         }
@@ -195,6 +285,29 @@ async function connect() {
     )
 
     updateStatus('error')
+  }
+}
+
+function showHostKeyPrompt(frame) {
+  awaitingHostKey = true
+  hostKeyInput = ''
+
+  terminal.writeln('')
+  terminal.writeln(
+      `The authenticity of host '${frame.host}:${frame.port}' can't be established.`,
+  )
+
+  terminal.writeln(`Key algorithm: ${frame.algorithm}`)
+  terminal.writeln(`Fingerprint: ${frame.fingerprint}`)
+  terminal.writeln('')
+  terminal.writeln('Verify the fingerprint before continuing.')
+
+  terminal.write(
+      'Are you sure you want to continue connecting (yes/no)? ',
+  )
+
+  if (props.active && viewActive) {
+    terminal.focus()
   }
 }
 
@@ -223,11 +336,22 @@ onMounted(() => {
   fitTerminal()
 
   terminal.onData((data) => {
-    if (connected && viewActive && props.active) {
+    if (disposed || !viewActive || !props.active) {
+      return
+    }
+
+    if (awaitingHostKey) {
+      handleHostKeyInput(data)
+      return
+    }
+
+    if (connected) {
       const sent = terminalSocket?.sendInput(data)
 
       if (!sent) {
-        writeMessage('[ERROR] Unable to send input. Payload too large or connection unavailable')
+        writeMessage(
+            '[ERROR] Unable to send input. Payload too large or connection unavailable',
+        )
       }
     }
   })

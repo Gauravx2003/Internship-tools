@@ -25,21 +25,6 @@ public final class HttpUtil
             .end(Json.encode(body));
     }
 
-    /**
-     * Returns the request body as JSON, or null when it is missing or not a JSON object.
-     */
-    public static JsonObject bodyAsJson(RoutingContext ctx)
-    {
-        try
-        {
-            return ctx.body().asJsonObject();
-        }
-        catch (DecodeException | ClassCastException exception)
-        {
-            return null;
-        }
-    }
-
     public static Long userId(RoutingContext ctx)
     {
         return ctx.get(Constants.CTX_USER_ID);
