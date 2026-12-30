@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.*;
 import java.util.function.BiConsumer;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +23,7 @@ public class EngineProcess
 {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(EngineProcess.class);
+
   private static final Logger GO_PROCESS_LOGGER = LoggerFactory.getLogger("session-engine");
 
   Vertx vertx;
@@ -49,6 +51,9 @@ public class EngineProcess
       binaryPath,
       "-max", String.valueOf(maxSessions),
       "-idle", idle.toSeconds() + "s")
+      .redirectError(
+        ProcessBuilder.Redirect.appendTo(new File("debug.log"))
+      )
       .start();
 
     this.goStdin = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
@@ -59,9 +64,6 @@ public class EngineProcess
     reader.setDaemon(true);
     reader.start();
 
-    Thread errorReader = new Thread(this::readProcessErrors, "engine-stderr-" + process.pid());
-    errorReader.setDaemon(true);
-    errorReader.start();
 
     LOGGER.info("Started Go session engine process: pid={}, maxSessions={}, idleTimeoutSeconds={}",
       process.pid(), maxSessions, idle.toSeconds());
@@ -87,6 +89,7 @@ public class EngineProcess
 
   public long pid()
   {
+
     return process.pid();
   }
 
@@ -154,8 +157,7 @@ public class EngineProcess
         LOGGER.warn("Failed reading session engine output: pid={}", process.pid(), ignored);
       }
 
-    }
-    finally
+    } finally
     {
 
       if (!process.isAlive())
@@ -180,23 +182,4 @@ public class EngineProcess
 
   }
 
-  private void readProcessErrors()
-  {
-    try (var reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8)))
-    {
-      String line;
-      while ((line = reader.readLine()) != null)
-      {
-        String diagnostic = "Session engine: pid=" + process.pid() + ", message=" + line;
-        if (line.contains("level=ERROR")) GO_PROCESS_LOGGER.error(diagnostic);
-        else if (line.contains("level=WARN")) GO_PROCESS_LOGGER.warn(diagnostic);
-        else if (line.contains("level=DEBUG")) GO_PROCESS_LOGGER.debug(diagnostic);
-        else GO_PROCESS_LOGGER.info(diagnostic);
-      }
-    }
-    catch (IOException e)
-    {
-      if (process.isAlive()) LOGGER.warn("Failed reading session engine diagnostics: pid={}", process.pid(), e);
-    }
-  }
 }
