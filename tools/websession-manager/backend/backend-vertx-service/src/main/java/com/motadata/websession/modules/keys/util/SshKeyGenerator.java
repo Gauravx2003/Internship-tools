@@ -56,7 +56,6 @@ public class SshKeyGenerator
   public static JsonObject generateRsa(int keySize, String comment) throws Exception
   {
 
-    int validKeySize = keySize >= 2048 ? keySize : 3072;
 
     if (keySize != 2048 &&
       keySize != 3072 &&
@@ -69,7 +68,7 @@ public class SshKeyGenerator
 
     KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
 
-    kpg.initialize(validKeySize);
+    kpg.initialize(keySize);
 
     KeyPair keyPair = kpg.generateKeyPair();
 
@@ -97,7 +96,7 @@ public class SshKeyGenerator
 
       .put("type", "rsa")
 
-      .put("keySize", validKeySize)
+      .put("keySize", keySize)
 
       .put("public.key", publicKey)
 

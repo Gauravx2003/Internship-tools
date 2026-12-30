@@ -5,9 +5,13 @@ import io.vertx.core.Handler;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.RoutingContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class CentralErrorHandler implements Handler<RoutingContext>
 {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(CentralErrorHandler.class);
 
   @Override
   public void handle(RoutingContext ctx)
@@ -39,7 +43,7 @@ public class CentralErrorHandler implements Handler<RoutingContext>
 
     if (failure != null)
     {
-      System.out.println("[ERROR] " + failure.getMessage());
+      LOGGER.error("Unhandled request failure: statusCode={}, requestId={}", statusCode, requestId, failure);
     }
 
     String errorMessage = "An unexpected error occurred";

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"os"
 	"strconv"
@@ -46,8 +46,7 @@ func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 			return nil, fmt.Errorf("failed to parse private key: %v", err)
 		}
 
-		log.Printf("SSH key fingerprint: %s",
-			ssh.FingerprintSHA256(signer.PublicKey()))
+		slog.Debug("SSH key authentication configured")
 
 		return ssh.PublicKeys(signer), nil
 
@@ -132,6 +131,9 @@ func (s *Session) ReadShellOutput() {
 		}
 
 		if err != nil {
+			if err != io.EOF {
+				slog.Warn("SSH shell output ended with an error", "sessionId", s.id, "error", err)
+			}
 			return
 		}
 

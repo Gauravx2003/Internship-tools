@@ -7,12 +7,16 @@ import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.MessageConsumer;
 import io.vertx.core.http.ServerWebSocket;
 import io.vertx.core.json.JsonObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class TerminalWebSocketHandler
 {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(TerminalWebSocketHandler.class);
 
   private final Vertx vertx;
 
@@ -38,13 +42,14 @@ public class TerminalWebSocketHandler
     // No close handler is set on purpose, so this rejected socket cannot close the real session.
     if (outputConsumers.containsKey(sessionId))
     {
+      LOGGER.warn("Rejected duplicate terminal WebSocket: sessionId={}", sessionId);
       ws.close((short) 1008, "session already connected");
 
       return;
     }
 
 
-    System.out.println("[WS] Client connected for session: " + sessionId);
+    LOGGER.info("Terminal WebSocket connected: sessionId={}", sessionId);
 
     // Engine -> browser
     MessageConsumer<JsonObject> consumer = vertx.eventBus()
@@ -81,8 +86,7 @@ public class TerminalWebSocketHandler
     ws.textMessageHandler(text ->
     {
 
-      System.out.println("[WS] got message, length=" + text.length());
-
+      // Terminal input may contain sensitive commands; do not log payloads or per-message metadata.
       try
       {
         JsonObject json = new JsonObject(text);
@@ -123,18 +127,18 @@ public class TerminalWebSocketHandler
         }
       } catch (Exception e)
       {
-        System.err.println("[WS] Invalid JSON from client for session " + sessionId + ": " + e.getMessage());
+        LOGGER.warn("Rejected malformed terminal WebSocket message: sessionId={}", sessionId);
 
         ws.writeTextMessage(new JsonObject().put("type", "error").put("sessionId", sessionId)
           .put("message", "invalid message").encode());
       }
     });
 
-    ws.exceptionHandler(err -> System.err.println("[WS] exception: " + err));
+    ws.exceptionHandler(err -> LOGGER.warn("Terminal WebSocket error: sessionId={}", sessionId, err));
 
     ws.closeHandler(v ->
     {
-      System.out.println("[WS] closed code=" + ws.closeStatusCode() + " reason=" + ws.closeReason());
+      LOGGER.info("Terminal WebSocket closed: sessionId={}, closeCode={}", sessionId, ws.closeStatusCode());
 
       MessageConsumer<JsonObject> removed = outputConsumers.remove(sessionId);
 
@@ -151,6 +155,7 @@ public class TerminalWebSocketHandler
 
   public void cleanup()
   {
+    LOGGER.info("Cleaning up terminal WebSockets: activeConnections={}", outputConsumers.size());
 
     outputConsumers.values()
       .forEach(MessageConsumer::unregister);

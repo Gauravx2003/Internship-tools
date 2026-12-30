@@ -11,6 +11,8 @@ import io.vertx.core.eventbus.Message;
 import io.vertx.core.eventbus.MessageConsumer;
 import io.vertx.core.json.Json;
 import io.vertx.core.json.JsonObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +26,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SessionEngineVerticle extends VerticleBase
 {
 
-  private AppConfig config;
+  private static final Logger LOGGER =
+    LoggerFactory.getLogger(SessionEngineVerticle.class);
+
+  private String engineBinaryPath;
+  private int maxSessions;
+  private int idleTimer;
 
   // Only touched on this verticle's event loop, so a plain list is enough
   private final List<EngineProcess> pool = new ArrayList<>();
@@ -36,7 +43,15 @@ public class SessionEngineVerticle extends VerticleBase
   public Future<?> start()
   {
 
-    this.config = AppConfig.load();
+    //Load Configs
+    JsonObject config = context.config();
+
+    this.engineBinaryPath = config.getString("engineBinaryPath");
+    this.maxSessions = config.getInteger("maxSessions");
+    this.idleTimer = config.getInteger("idleTimer");
+
+    LOGGER.info("Starting session engine supervisor: maxSessionsPerProcess={}, idleTimeoutSeconds={}, binary={}",
+      maxSessions, idleTimer, engineBinaryPath);
 
     var eventBus = vertx.eventBus();
 
@@ -54,6 +69,7 @@ public class SessionEngineVerticle extends VerticleBase
     );
 
 
+    LOGGER.info("Session engine supervisor started");
     return Future.succeededFuture();
   }
 
@@ -61,10 +77,12 @@ public class SessionEngineVerticle extends VerticleBase
   public Future<?> stop()
   {
 
+    LOGGER.info("Stopping session engine supervisor: processes={}, sessions={}", pool.size(), sessionToProcess.size());
     pool.forEach(EngineProcess::shutdown);
 
     pool.clear();
 
+    LOGGER.info("Session engine supervisor stopped");
     return Future.succeededFuture();
   }
 
@@ -77,10 +95,14 @@ public class SessionEngineVerticle extends VerticleBase
 
     if (sessionId == null || sessionId.isBlank())
     {
+
       message.fail(400, "sessionId is required");
 
       return;
     }
+
+    LOGGER.info("Opening SSH session: sessionId={}", sessionId);
+
 
     EngineProcess process;
 
@@ -103,12 +125,14 @@ public class SessionEngineVerticle extends VerticleBase
         {
 
           removeSession(sessionId, process);
+          LOGGER.warn("Failed to write open frame to engine: sessionId={}", sessionId, err);
           message.fail(500, err.getMessage());
 
         });
 
     } catch (Exception e)
     {
+      LOGGER.error("Failed to allocate engine for sessionId={}", sessionId, e);
       message.fail(500, e.getMessage());
     }
   }
@@ -130,10 +154,7 @@ public class SessionEngineVerticle extends VerticleBase
 
     JsonObject frame = new JsonObject().put("type", type).put("sessionId", sessionId);
 
-    if ("host_key_reply".equals(type))
-    {
-      System.out.println("[ENGINE] Sending: " + frame.encode());
-    }
+    // Never log frame contents: input and open frames may contain credentials or terminal data.
 
     switch (type)
     {
@@ -152,7 +173,7 @@ public class SessionEngineVerticle extends VerticleBase
     process.writeToGoProcess(frame)
       .onFailure(err ->
       {
-        System.err.println("[ENGINE] write failed for session " + sessionId + ": " + err.getMessage());
+        LOGGER.warn("Failed to forward {} frame to engine: sessionId={}", type, sessionId, err);
 
         vertx.eventBus().send(EventBusAddresses.clientSessionOut(sessionId), new JsonObject()
           .put("type", "error")
@@ -171,17 +192,16 @@ public class SessionEngineVerticle extends VerticleBase
 
     pool.removeIf(process -> !process.isAlive());
 
-    int max = config.getEngineMaxSessionsPerProcess();
 
     for (EngineProcess process : pool)
     {
-      if (process.sessions.size() < max)
+      if (process.sessions.size() < maxSessions)
       {
         return process;
       }
     }
 
-    EngineProcess fresh = new EngineProcess(vertx, config.getEngineBinaryPath(), max, config.getIdleTimer(), this::removeSession);
+    EngineProcess fresh = new EngineProcess(vertx, engineBinaryPath, maxSessions, idleTimer, this::removeSession);
 
     pool.add(fresh);
 
@@ -203,6 +223,7 @@ public class SessionEngineVerticle extends VerticleBase
     process.sessions.remove(sessionId);
 
     sessionToProcess.remove(sessionId, process);
+    LOGGER.info("SSH session closed: sessionId={}, remainingSessions={}", sessionId, process.sessions.size());
 
   }
 

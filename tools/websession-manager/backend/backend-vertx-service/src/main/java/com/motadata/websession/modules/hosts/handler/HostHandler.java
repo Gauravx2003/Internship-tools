@@ -46,7 +46,7 @@ public class HostHandler
 
   public void handleGet(RoutingContext ctx)
   {
-    //HttpUtil.respond(ctx, 200, hostService.get(HttpUtil.userId(ctx), HttpUtil.pathId(ctx)));
+
     Long userId = HttpUtil.userId(ctx);
     Long id = HttpUtil.pathId(ctx);
 
@@ -58,7 +58,7 @@ public class HostHandler
 
   public void handleUpdate(RoutingContext ctx)
   {
-    //HttpUtil.respond(ctx, 200, hostService.update(HttpUtil.userId(ctx), HttpUtil.pathId(ctx), HttpUtil.bodyAsJson(ctx)));
+
     Long userId = HttpUtil.userId(ctx);
     Long id = HttpUtil.pathId(ctx);
     JsonObject payload = ctx.body().asJsonObject();

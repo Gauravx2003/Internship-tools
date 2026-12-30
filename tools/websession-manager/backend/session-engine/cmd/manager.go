@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net"
 	"sync"
 	"time"
@@ -39,6 +39,7 @@ func (m *Manager) Open(f Frame) {
 
 	if m.stopping {
 		m.mu.Unlock()
+		slog.Warn("Rejected session open because engine is stopping", "sessionId", f.SessionId)
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: "Engine is stopped try again"})
 		send(Frame{Type: "closed", SessionId: f.SessionId, Message: "Session engine is stopped"})
 		return
@@ -46,12 +47,15 @@ func (m *Manager) Open(f Frame) {
 
 	if _, ok := m.sessions[f.SessionId]; ok {
 		m.mu.Unlock()
+		slog.Warn("Rejected duplicate session open", "sessionId", f.SessionId)
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: "Session already exists"})
 		return
 	}
 
 	if len(m.sessions)+m.pending >= m.max {
+		active, pending, limit := len(m.sessions), m.pending, m.max
 		m.mu.Unlock()
+		slog.Warn("Rejected session open: capacity reached", "sessionId", f.SessionId, "activeSessions", active, "pendingSessions", pending, "maxSessions", limit)
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: "Too many sessions"})
 		send(Frame{Type: "closed", SessionId: f.SessionId})
 		return
@@ -64,6 +68,7 @@ func (m *Manager) Open(f Frame) {
 	m.lastActivity = time.Now()
 
 	m.mu.Unlock()
+	slog.Info("SSH connection attempt started", "sessionId", f.SessionId)
 
 	go func() {
 
@@ -90,10 +95,12 @@ func (m *Manager) Open(f Frame) {
 		if err == nil {
 			m.sessions[f.SessionId] = s
 		}
+		activeSessions := len(m.sessions)
 
 		m.mu.Unlock()
 
 		if err != nil {
+			slog.Warn("SSH session connection failed", "sessionId", f.SessionId, "error", err)
 			send(Frame{Type: "error", SessionId: f.SessionId, Message: err.Error()})
 
 			send(Frame{Type: "closed", SessionId: f.SessionId, Message: err.Error()})
@@ -101,6 +108,7 @@ func (m *Manager) Open(f Frame) {
 			return
 		}
 
+		slog.Info("SSH session connected", "sessionId", f.SessionId, "activeSessions", activeSessions)
 		send(Frame{Type: "state", SessionId: f.SessionId, Message: "Connected"})
 
 		s.ReadShellOutput()
@@ -112,6 +120,7 @@ func (m *Manager) Open(f Frame) {
 
 		s.Close()
 
+		slog.Info("SSH session ended", "sessionId", f.SessionId)
 		send(Frame{Type: "closed", SessionId: f.SessionId, Message: "Session Closed"})
 	}()
 }
@@ -143,15 +152,18 @@ func (m *Manager) VerifyHostKey(ctx context.Context, f Frame, publicKey ssh.Publ
 	select {
 	case accepted := <-decision:
 		if !accepted {
+			slog.Warn("SSH host key rejected", "sessionId", f.SessionId)
 			return errors.New("host Key Verification failed")
 		}
 
+		slog.Info("SSH host key accepted", "sessionId", f.SessionId, "algorithm", publicKey.Type())
 		return ctx.Err()
 
 	case <-ctx.Done():
 		return ctx.Err()
 
 	case <-time.After(10 * time.Second):
+		slog.Warn("SSH host key verification timed out", "sessionId", f.SessionId)
 		return errors.New("timeout for host key verification")
 	}
 }
@@ -162,6 +174,7 @@ func (m *Manager) HandleHostKeyReply(f Frame) {
 	m.mu.Unlock()
 
 	if decision == nil {
+		slog.Debug("Ignoring host key reply with no pending verification", "sessionId", f.SessionId)
 		return
 	}
 
@@ -194,6 +207,7 @@ func (m *Manager) Input(f Frame) {
 	//data, err := base64.StdEncoding.DecodeString(f.Data)
 	err := sess.WriteShellInput([]byte(f.Data))
 	if err != nil {
+		slog.Warn("Failed writing terminal input to SSH session", "sessionId", f.SessionId, "error", err)
 		send(Frame{Type: "error", SessionId: f.SessionId, Message: err.Error()})
 		return
 	}
@@ -208,13 +222,15 @@ func (m *Manager) get(id string) *Session {
 
 func (m *Manager) Resize(f Frame) {
 	if s := m.get(f.SessionId); s != nil && f.Cols > 0 && f.Rows > 0 {
-		s.Resize(f.Cols, f.Rows)
+		if err := s.Resize(f.Cols, f.Rows); err != nil {
+			slog.Warn("Failed resizing SSH terminal", "sessionId", f.SessionId, "error", err)
+		}
 	}
 }
 
 func (m *Manager) Close(id string) {
 
-	log.Println("Entering close method to clear session : " + id)
+	slog.Info("SSH session close requested", "sessionId", id)
 
 	m.mu.Lock()
 

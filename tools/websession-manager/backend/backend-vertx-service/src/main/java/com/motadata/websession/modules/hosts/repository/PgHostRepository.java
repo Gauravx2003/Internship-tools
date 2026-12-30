@@ -18,8 +18,8 @@ public class PgHostRepository implements HostRepository
     /**
      * Selects a host plus its credential. Append the source of "h" (the hosts table or a CTE) and a WHERE clause.
      */
-    private static final String SELECT = "SELECT h.id, h.name, h.address, h.port, h.color, h.tags, h.favorite, "
-        + "h.post_connect_script,h.created_at, h.updated_at, h.credential_id, "
+    private static final String SELECT = "SELECT h.id, h.name, h.address, h.port, h.tags, h.favorite, "
+        + "h.created_at, h.updated_at, h.credential_id, "
         + "c.name AS credential_name, c.username AS credential_username, c.auth_type AS credential_auth_type FROM ";
 
     private static final String JOIN_CREDENTIAL = " h LEFT JOIN credentials c ON c.id = h.credential_id ";
@@ -29,9 +29,9 @@ public class PgHostRepository implements HostRepository
     private static final String LIST_BY_USER = SELECT + "hosts" + JOIN_CREDENTIAL + "WHERE h.user_id = $1 ORDER BY h.created_at DESC";
 
     private static final String INSERT = "WITH saved AS ("
-        + "INSERT INTO hosts (user_id, name, address, port, credential_id, color, tags, favorite, "
-        + "post_connect_script) "
-        + "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *) "
+        + "INSERT INTO hosts (user_id, name, address, port, credential_id, tags, favorite"
+        + ") "
+        + "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *) "
         + SELECT + "saved" + JOIN_CREDENTIAL;
 
     private static final String UPDATE = "WITH saved AS ("
@@ -40,10 +40,8 @@ public class PgHostRepository implements HostRepository
         + "address = COALESCE($4, address), "
         + "port = COALESCE($5, port), "
         + "credential_id = COALESCE($6, credential_id), "
-        + "color = COALESCE($7, color), "
-        + "tags = COALESCE($8, tags), "
-        + "favorite = COALESCE($9, favorite), "
-        + "post_connect_script = COALESCE($10, post_connect_script), "
+        + "tags = COALESCE($7, tags), "
+        + "favorite = COALESCE($8, favorite), "
         + "updated_at = CURRENT_TIMESTAMP "
         + "WHERE user_id = $1 AND id = $2 RETURNING *) "
         + SELECT + "saved" + JOIN_CREDENTIAL;
@@ -65,10 +63,8 @@ public class PgHostRepository implements HostRepository
             .addValue(host.getString(Constants.ADDRESS))
             .addValue(Objects.requireNonNullElse(host.getInteger(Constants.PORT), Constants.DEFAULT_SSH_PORT))
             .addValue(host.getLong(Constants.CREDENTIAL_ID))
-            .addValue(host.getString(Constants.COLOR))
             .addValue(host.getString(Constants.TAGS))
-            .addValue(Objects.requireNonNullElse(host.getBoolean(Constants.FAVORITE), false))
-            .addValue(host.getString(Constants.POST_CONNECT_SCRIPT));
+            .addValue(Objects.requireNonNullElse(host.getBoolean(Constants.FAVORITE), false));
 
         return pool.preparedQuery(INSERT)
             .execute(params)
@@ -99,10 +95,8 @@ public class PgHostRepository implements HostRepository
             .addValue(host.getString(Constants.ADDRESS))
             .addValue(host.getInteger(Constants.PORT))
             .addValue(host.getLong(Constants.CREDENTIAL_ID))
-            .addValue(host.getString(Constants.COLOR))
             .addValue(host.getString(Constants.TAGS))
-            .addValue(host.getBoolean(Constants.FAVORITE))
-            .addValue(host.getString(Constants.POST_CONNECT_SCRIPT));
+            .addValue(host.getBoolean(Constants.FAVORITE));
 
         return pool.preparedQuery(UPDATE)
             .execute(params)
@@ -133,10 +127,8 @@ public class PgHostRepository implements HostRepository
             .put(Constants.ADDRESS, row.getString("address"))
             .put(Constants.PORT, row.getInteger("port"))
             .put(Constants.CREDENTIAL, credential)
-            .put(Constants.COLOR, row.getString("color"))
             .put(Constants.TAGS, row.getString("tags"))
             .put(Constants.FAVORITE, row.getBoolean("favorite"))
-            .put(Constants.POST_CONNECT_SCRIPT, row.getString("post_connect_script"))
             .put(Constants.CREATED_AT, DbUtil.timestamp(row, "created_at"))
             .put(Constants.UPDATED_AT, DbUtil.timestamp(row, "updated_at"));
     }

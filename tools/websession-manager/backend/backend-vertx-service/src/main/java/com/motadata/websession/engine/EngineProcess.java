@@ -12,12 +12,17 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.*;
 import java.util.function.BiConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One Go engine process, talking over stdin/stdout (one JSON frame per line).
  */
 public class EngineProcess
 {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(EngineProcess.class);
+  private static final Logger GO_PROCESS_LOGGER = LoggerFactory.getLogger("session-engine");
 
   Vertx vertx;
 
@@ -36,10 +41,7 @@ public class EngineProcess
   public EngineProcess(Vertx vertx, String binaryPath, int maxSessions, int idleTimer, BiConsumer<String, EngineProcess> onSessionClosed) throws IOException
   {
 
-    File logFile = new File("debug.log");
     Duration idle = Duration.ofSeconds(idleTimer);
-
-    System.out.println("Max Sessions are : " + maxSessions);
 
     this.vertx = vertx;
 
@@ -47,7 +49,6 @@ public class EngineProcess
       binaryPath,
       "-max", String.valueOf(maxSessions),
       "-idle", idle.toSeconds() + "s")
-      .redirectError(ProcessBuilder.Redirect.appendTo(logFile))
       .start();
 
     this.goStdin = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
@@ -57,6 +58,13 @@ public class EngineProcess
 
     reader.setDaemon(true);
     reader.start();
+
+    Thread errorReader = new Thread(this::readProcessErrors, "engine-stderr-" + process.pid());
+    errorReader.setDaemon(true);
+    errorReader.start();
+
+    LOGGER.info("Started Go session engine process: pid={}, maxSessions={}, idleTimeoutSeconds={}",
+      process.pid(), maxSessions, idle.toSeconds());
 
   }
 
@@ -77,6 +85,11 @@ public class EngineProcess
     );
   }
 
+  public long pid()
+  {
+    return process.pid();
+  }
+
   public boolean isAlive()
   {
 
@@ -92,8 +105,9 @@ public class EngineProcess
     try
     {
       goStdin.close();
-    } catch (IOException ignored)
+    } catch (IOException e)
     {
+      LOGGER.warn("Failed to close session engine stdin: pid={}", process.pid(), e);
     }
   }
 
@@ -118,8 +132,7 @@ public class EngineProcess
         } catch (DecodeException e)
         {
 
-          System.err.println("[ENGINE] Invalid JSON frame from process: "
-            + process.pid());
+          LOGGER.warn("Ignoring malformed JSON frame from session engine: pid={}", process.pid(), e);
           continue;
         }
 
@@ -138,15 +151,19 @@ public class EngineProcess
 
       if (process.isAlive())
       {
-        System.err.println("[ENGINE] Failed to read from process: "
-          + process.pid());
-
-        ignored.printStackTrace();
+        LOGGER.warn("Failed reading session engine output: pid={}", process.pid(), ignored);
       }
 
     }
     finally
     {
+
+      if (!process.isAlive())
+      {
+        int exitCode = process.exitValue();
+        if (exitCode == 0) LOGGER.info("Session engine process exited: pid={}, exitCode={}", process.pid(), exitCode);
+        else LOGGER.warn("Session engine process exited unexpectedly: pid={}, exitCode={}", process.pid(), exitCode);
+      }
 
       // The Go process is gone: tell the sessions that were still on it
       for (String sessionId : sessions)
@@ -161,5 +178,25 @@ public class EngineProcess
 
     }
 
+  }
+
+  private void readProcessErrors()
+  {
+    try (var reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8)))
+    {
+      String line;
+      while ((line = reader.readLine()) != null)
+      {
+        String diagnostic = "Session engine: pid=" + process.pid() + ", message=" + line;
+        if (line.contains("level=ERROR")) GO_PROCESS_LOGGER.error(diagnostic);
+        else if (line.contains("level=WARN")) GO_PROCESS_LOGGER.warn(diagnostic);
+        else if (line.contains("level=DEBUG")) GO_PROCESS_LOGGER.debug(diagnostic);
+        else GO_PROCESS_LOGGER.info(diagnostic);
+      }
+    }
+    catch (IOException e)
+    {
+      if (process.isAlive()) LOGGER.warn("Failed reading session engine diagnostics: pid={}", process.pid(), e);
+    }
   }
 }

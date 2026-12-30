@@ -7,6 +7,10 @@ import com.motadata.websession.modules.hosts.service.HostService;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 
+import java.util.regex.Matcher;
+
+
+
 public class ConnectionResolver
 {
 
@@ -41,6 +45,13 @@ public class ConnectionResolver
     {
       return Future.failedFuture("Invalid port");
     }
+
+    Matcher matcher = Constants.IPV4_PATTERN.matcher(host);
+    if(!matcher.matches())
+    {
+      return Future.failedFuture("Invalid host");
+    }
+
 
     JsonObject connection = new JsonObject()
       .put("host", host)

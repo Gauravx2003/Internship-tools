@@ -147,10 +147,8 @@ public class HostServiceImpl implements HostService
             .put(Constants.ADDRESS, payload.getString(Constants.ADDRESS))
             .put(Constants.PORT, payload.getInteger(Constants.PORT))
             .put(Constants.CREDENTIAL_ID, credentialId)
-            .put(Constants.COLOR, payload.getString(Constants.COLOR))
             .put(Constants.TAGS, payload.getString(Constants.TAGS))
-            .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE))
-            .put(Constants.POST_CONNECT_SCRIPT, payload.getString(Constants.POST_CONNECT_SCRIPT));
+            .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE));
     }
 
 

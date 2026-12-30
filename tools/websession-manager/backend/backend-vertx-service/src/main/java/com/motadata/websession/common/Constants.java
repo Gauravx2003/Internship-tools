@@ -2,6 +2,7 @@ package com.motadata.websession.common;
 
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class Constants
 {
@@ -65,7 +66,7 @@ public final class Constants
 
   public static final int DEFAULT_SESSION_TIMEOUT_MINUTES = 15;
 
-  public static final int DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC = 1;
+  public static final int DEFAULT_ENGINE_MAX_SESSIONS_PER_PROC = 5;
 
   public static final boolean IS_WINDOWS =
     System.getProperty("os.name")
@@ -87,8 +88,6 @@ public final class Constants
   public static final String CONTENT_TYPE_JSON = "application/json";
 
   public static final String AUTH_COOKIE_NAME = "WEBSESSION_ID";
-
-  public static final String PATH_PARAM_ID = "id";
 
   // ---------------- Routing context keys ----------------
 
@@ -152,12 +151,16 @@ public final class Constants
 
   public static final String HOST_ID = "host.id";
 
-  public static final String COLOR = "color";
-
   public static final String TAGS = "tags";
 
   public static final String FAVORITE = "favorite";
 
-  public static final String POST_CONNECT_SCRIPT = "post.connect.script";
+
+  //Regex for IP checking
+  private static final String IPV4_REGEX =
+    "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}" +
+      "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$";
+
+  public static final Pattern IPV4_PATTERN = Pattern.compile(IPV4_REGEX);
 
 }

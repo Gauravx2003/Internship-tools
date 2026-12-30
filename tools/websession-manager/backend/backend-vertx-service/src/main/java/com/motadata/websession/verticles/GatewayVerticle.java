@@ -38,6 +38,8 @@ import io.vertx.core.VerticleBase;
 import io.vertx.core.http.*;
 import io.vertx.ext.web.Router;
 import io.vertx.sqlclient.Pool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 
 /**
@@ -46,6 +48,8 @@ import io.vertx.sqlclient.Pool;
  */
 public class GatewayVerticle extends VerticleBase
 {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(GatewayVerticle.class);
 
   private Pool dbPool;
 
@@ -67,6 +71,8 @@ public class GatewayVerticle extends VerticleBase
   {
 
     AppConfig config = AppConfig.load();
+    LOGGER.info("Starting gateway: httpPort={}, database={}:{} / {}",
+      config.getHttpPort(), config.getDbHost(), config.getDbPort(), config.getDbName());
 
     this.dbPool = DatabasePool.create(vertx, config);
 
@@ -96,33 +102,25 @@ public class GatewayVerticle extends VerticleBase
       {
         this.httpServer = server;
 
-        //int port = server.actualPort();
-
-        int port = config.getHttpPort();
-
-
-        System.out.println("===================================================");
-        System.out.println(" 🌐 GATEWAY VERTICLE RUNNING");
-        System.out.println(" --------------------------------------------------");
-        System.out.println(" 🚀 Port:               " + port);
-        System.out.println(" 🏥 Health Check:       http://localhost:" + port + "/health");
-        System.out.println(" 🔌 Terminal WS:        ws://localhost:" + port + "/ws/terminal/:sessionId");
-        System.out.println("===================================================");
+        LOGGER.info("HTTP server listening on port {}", server.actualPort());
       })
-      .onFailure(err -> System.err.println("Failed to start HTTP server: " + err.getMessage()));
+      .onFailure(err -> LOGGER.error("Failed to start HTTP server on port {}", config.getHttpPort(), err));
   }
 
   @Override
   public Future<?> stop()
   {
 
+    LOGGER.info("Stopping gateway");
     terminalHandler.cleanup();
 
     Future<Void> serverFuture = httpServer != null ? httpServer.close() : Future.succeededFuture();
 
     Future<Void> dbFuture = dbPool != null ? dbPool.close() : Future.succeededFuture();
 
-    return Future.all(serverFuture, dbFuture);
+    return Future.all(serverFuture, dbFuture)
+      .onSuccess(ignored -> LOGGER.info("Gateway stopped"))
+      .onFailure(err -> LOGGER.warn("Gateway shutdown encountered an error", err));
   }
 
   /**
