@@ -39,11 +39,17 @@ public class HostServiceImpl implements HostService
     public Future<JsonObject> create(Long userId, JsonObject payload)
     {
         return PayloadValidator.of(payload)
+
             .requireNonEmpty(Constants.NAME, "Host name is required")
+
             .requireNonEmpty(Constants.ADDRESS, "Address is required")
+
             .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+
             .validIdIfPresent(Constants.CREDENTIAL_ID, CREDENTIAL_ID_MESSAGE)
+
             .validate()
+
             .compose(valid -> resolveCredentialId(userId, payload))
             .compose(credentialId -> hostRepository.create(userId, toHostRecord(payload, credentialId)));
     }
@@ -65,11 +71,17 @@ public class HostServiceImpl implements HostService
     public Future<JsonObject> update(Long userId, Long id, JsonObject payload)
     {
         return PayloadValidator.of(payload)
+
             .nonEmptyIfPresent(Constants.NAME, "Host name cannot be empty")
+
             .nonEmptyIfPresent(Constants.ADDRESS, "Address cannot be empty")
+
             .validPortIfPresent(Constants.PORT, PORT_MESSAGE)
+
             .validIdIfPresent(Constants.CREDENTIAL_ID, CREDENTIAL_ID_MESSAGE)
+
             .validate()
+
             .compose(valid -> verifyCredential(userId, payload.getLong(Constants.CREDENTIAL_ID)))
             .compose(credentialId -> hostRepository.update(userId, id, toHostRecord(payload, credentialId)))
             .compose(host -> host.isPresent() ?
@@ -135,10 +147,8 @@ public class HostServiceImpl implements HostService
             .put(Constants.ADDRESS, payload.getString(Constants.ADDRESS))
             .put(Constants.PORT, payload.getInteger(Constants.PORT))
             .put(Constants.CREDENTIAL_ID, credentialId)
-            .put(Constants.COLOR, payload.getString(Constants.COLOR))
             .put(Constants.TAGS, payload.getString(Constants.TAGS))
-            .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE))
-            .put(Constants.POST_CONNECT_SCRIPT, payload.getString(Constants.POST_CONNECT_SCRIPT));
+            .put(Constants.FAVORITE, payload.getBoolean(Constants.FAVORITE));
     }
 
 

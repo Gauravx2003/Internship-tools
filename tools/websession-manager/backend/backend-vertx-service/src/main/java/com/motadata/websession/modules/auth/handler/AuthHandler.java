@@ -16,96 +16,103 @@ import java.time.ZoneOffset;
 public class AuthHandler
 {
 
-    private final AuthService authService;
+  private final AuthService authService;
 
-    private final AppConfig config;
+  private final AppConfig config;
 
-    public AuthHandler(AuthService authService, AppConfig config)
-    {
-        this.authService = authService;
+  public AuthHandler(AuthService authService, AppConfig config)
+  {
 
-        this.config = config;
-    }
+    this.authService = authService;
 
-    public void handleRegister(RoutingContext ctx)
-    {
-//        HttpUtil.respond(ctx, 201, authService.register(HttpUtil.bodyAsJson(ctx))
-//            .map(user -> new JsonObject().put(Constants.USER, user)));
+    this.config = config;
+  }
 
-        JsonObject payload = HttpUtil.bodyAsJson(ctx);
+  public void handleRegister(RoutingContext ctx)
+  {
 
-        authService.register(payload)
-          .map(user -> new JsonObject().put(Constants.USER,user))
-          .onSuccess(result->HttpUtil.sendJson(ctx,201,result))
-          .onFailure(ctx::fail);
-    }
+    JsonObject payload = ctx.body().asJsonObject();
 
-    public void handleLogin(RoutingContext ctx)
-    {
-        authService.login(HttpUtil.bodyAsJson(ctx))
-            .onSuccess(result ->
-            {
-                sendAuthResponse(ctx, result);
-            })
-            .onFailure(ctx::fail);
-    }
+    authService.register(payload)
+      .map(user -> new JsonObject().put(Constants.USER, user))
+      .onSuccess(result -> HttpUtil.sendJson(ctx, 201, result))
+      .onFailure(ctx::fail);
+  }
 
-    public void handleMe(RoutingContext ctx)
-    {
-        HttpUtil.sendJson(ctx, 200, new JsonObject().put(Constants.USER, ctx.get(Constants.CTX_USER)));
-    }
+  public void handleLogin(RoutingContext ctx)
+  {
 
-    public void handleRefresh(RoutingContext ctx)
-    {
-      Cookie cookie = ctx.request().getCookie(Constants.REFRESH_COOKIE_NAME);
+    JsonObject payload = ctx.body().asJsonObject();
 
-      String refreshToken = cookie != null ? cookie.getValue() : null;
+    authService.login(payload)
+      .onSuccess(result ->
+      {
+        sendAuthResponse(ctx, result);
+      })
+      .onFailure(ctx::fail);
+  }
 
-      authService.refresh(refreshToken)
-        .onSuccess(result ->
-          {
-            sendAuthResponse(ctx, result);
-          })
-        .onFailure(ctx::fail);
-    }
+  public void handleMe(RoutingContext ctx)
+  {
 
-    /**
-     * Access tokens are stateless, so logout only clears the cookie.
-     * A copied token stays valid until it expires on its own.
-     */
-    public void handleLogout(RoutingContext ctx)
-    {
-        Cookie cookie = ctx.request().getCookie(Constants.REFRESH_COOKIE_NAME);
+    HttpUtil.sendJson(ctx, 200, new JsonObject().put(Constants.USER, ctx.get(Constants.CTX_USER)));
+  }
 
-        String refreshToken = cookie != null ? cookie.getValue() : null;
+  public void handleRefresh(RoutingContext ctx)
+  {
 
+    Cookie cookie = ctx.request().getCookie(Constants.REFRESH_COOKIE_NAME);
 
-        authService.logout(refreshToken)
-          .onSuccess(result->{
-            ctx.response().addCookie(authCookie("",0));
+    String refreshToken = cookie != null ? cookie.getValue() : null;
 
-            ctx.response().addCookie(refreshCookie("",0));
+    authService.refresh(refreshToken)
+      .onSuccess(result ->
+      {
+        sendAuthResponse(ctx, result);
+      })
+      .onFailure(ctx::fail);
+  }
 
-            HttpUtil.sendJson(ctx, 200, HttpUtil.message("Logged Out Successfully"));
-          })
-          .onFailure(ctx::fail);
-    }
+  /**
+   * Access tokens are stateless, so logout only clears the cookie.
+   * A copied token stays valid until it expires on its own.
+   */
+  public void handleLogout(RoutingContext ctx)
+  {
 
-    private Cookie authCookie(String value, long maxAgeSeconds)
-    {
-        return Cookie.cookie(Constants.AUTH_COOKIE_NAME, value)
-            .setPath("/")
-            .setHttpOnly(true)
-            .setSameSite(CookieSameSite.STRICT)
-            .setSecure(config.isCookieSecure())
-            .setMaxAge(maxAgeSeconds);
-    }
+    Cookie cookie = ctx.request().getCookie(Constants.REFRESH_COOKIE_NAME);
+
+    String refreshToken = cookie != null ? cookie.getValue() : null;
 
 
-   private Cookie refreshCookie(
+    authService.logout(refreshToken)
+      .onSuccess(result -> {
+        ctx.response().addCookie(authCookie("", 0));
+
+        ctx.response().addCookie(refreshCookie("", 0));
+
+        HttpUtil.sendJson(ctx, 200, HttpUtil.message("Logged Out Successfully"));
+      })
+      .onFailure(ctx::fail);
+  }
+
+  private Cookie authCookie(String value, long maxAgeSeconds)
+  {
+
+    return Cookie.cookie(Constants.AUTH_COOKIE_NAME, value)
+      .setPath("/")
+      .setHttpOnly(true)
+      .setSameSite(CookieSameSite.STRICT)
+      .setSecure(config.isCookieSecure())
+      .setMaxAge(maxAgeSeconds);
+  }
+
+
+  private Cookie refreshCookie(
     String value,
     long maxAgeSeconds)
-   {
+  {
+
     return Cookie.cookie(
         Constants.REFRESH_COOKIE_NAME,
         value
@@ -121,6 +128,7 @@ public class AuthHandler
     RoutingContext ctx,
     JsonObject result)
   {
+
     long accessMaxAge =
       config.getAccessTokenTtlMinutes() * 60L;
 

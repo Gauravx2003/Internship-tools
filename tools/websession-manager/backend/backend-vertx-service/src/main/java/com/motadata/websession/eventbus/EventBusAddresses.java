@@ -19,6 +19,8 @@ public final class EventBusAddresses
 
   public static final String ENGINE_CLOSE = "engine.close";
 
+  public static final String ENGINE_HOST_KEY_REPLY = "engine.host.key.reply";
+
   // Engine -> Gateway: every frame of a session (state, output, error, closed)
   private static final String CLIENT_OUT_PREFIX = "client.out.";
 

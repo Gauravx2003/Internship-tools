@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"flag"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 )
@@ -15,7 +15,15 @@ func main() {
 	idle := flag.Duration("idle", 5*time.Second, "idle sessions")
 	flag.Parse()
 
-	log.Println("Go Engine Started....")
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	})).With("pid", os.Getpid())
+
+	slog.SetDefault(logger)
+
+	slog.Info("Go engine started",
+		"maxSessions", *maxx,
+		"idleTimeout", *idle)
 
 	m := NewManager(*maxx)
 
@@ -26,7 +34,7 @@ func main() {
 
 			for range ticker.C {
 				if m.stopIfIdle(*idle) {
-					log.Println("idle for", *idle, "- exiting")
+					slog.Info("Engine idle timeout reached; exiting", "idleTimeout", *idle)
 					os.Exit(0)
 				}
 			}
@@ -42,7 +50,7 @@ func main() {
 		var f Frame
 
 		if err := json.Unmarshal(sc.Bytes(), &f); err != nil {
-			log.Println("Bad JSON:", err)
+			slog.Warn("Ignoring malformed input frame", "error", err)
 			continue
 		}
 
@@ -50,7 +58,7 @@ func main() {
 
 		switch f.Type {
 		case "open":
-			go m.Open(f)
+			m.Open(f)
 
 		case "input":
 			m.Input(f)
@@ -61,11 +69,21 @@ func main() {
 		case "close":
 			m.Close(f.SessionId)
 
+		case "host_key_reply":
+			m.HandleHostKeyReply(f)
+
 		default:
-			log.Println("Unknown type:", f.Type)
+			slog.Warn("Ignoring unsupported input frame", "frameType", f.Type)
 		}
 	}
+	if err := sc.Err(); err != nil {
+		slog.Error("Failed reading engine input", "error", err)
+	}
+
+	slog.Info("Engine shutting down")
 
 	m.CloseAll()
+
+	slog.Info("Engine stopped")
 
 }

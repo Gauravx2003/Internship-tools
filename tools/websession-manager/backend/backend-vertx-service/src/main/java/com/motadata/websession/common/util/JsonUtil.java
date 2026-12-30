@@ -9,7 +9,6 @@ public final class JsonUtil
     {
     }
 
-
     /**
      * Returns true when the given value is a positive integer or long.
      */

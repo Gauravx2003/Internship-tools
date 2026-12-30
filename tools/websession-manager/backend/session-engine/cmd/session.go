@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"os"
 	"strconv"
@@ -46,8 +46,7 @@ func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 			return nil, fmt.Errorf("failed to parse private key: %v", err)
 		}
 
-		log.Printf("SSH key fingerprint: %s",
-			ssh.FingerprintSHA256(signer.PublicKey()))
+		slog.Debug("SSH key authentication configured")
 
 		return ssh.PublicKeys(signer), nil
 
@@ -57,7 +56,7 @@ func resolveAuthMethod(f Frame) (ssh.AuthMethod, error) {
 	}
 }
 
-func connect(f Frame) (*Session, error) {
+func connect(f Frame, hostKeyCallback ssh.HostKeyCallback) (*Session, error) {
 	if f.Port == 0 {
 		f.Port = 22
 	}
@@ -82,7 +81,8 @@ func connect(f Frame) (*Session, error) {
 			authMethod,
 		},
 		Timeout:         30 * time.Second,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey()}
+		HostKeyCallback: hostKeyCallback,
+	}
 
 	client, err := ssh.Dial("tcp", net.JoinHostPort(f.Host, strconv.Itoa(f.Port)), cfg)
 	if err != nil {
@@ -131,6 +131,9 @@ func (s *Session) ReadShellOutput() {
 		}
 
 		if err != nil {
+			if err != io.EOF {
+				slog.Warn("SSH shell output ended with an error", "sessionId", s.id, "error", err)
+			}
 			return
 		}
 

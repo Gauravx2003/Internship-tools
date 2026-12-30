@@ -1,0 +1,37 @@
+<configuration>
+
+  <logger name="com.motadata.websession" level="INFO"/>
+
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%-5level] %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <appender name="VERTX_FILE" class="ch.qos.logback.core.FileAppender">
+    <file>${VERTX_LOG_FILE:-vertx.log}</file>
+    <append>true</append>
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%-5level] %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <appender name="GO_FILE" class="ch.qos.logback.core.FileAppender">
+    <file>${GO_LOG_FILE:-debug.log}</file>
+    <append>true</append>
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%-5level] %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Go engine stderr is routed through this dedicated logger only. -->
+  <logger name="session-engine" level="INFO" additivity="false">
+    <appender-ref ref="GO_FILE"/>
+  </logger>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="VERTX_FILE"/>
+  </root>
+
+</configuration>

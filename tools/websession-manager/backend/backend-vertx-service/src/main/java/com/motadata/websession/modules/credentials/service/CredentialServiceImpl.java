@@ -39,11 +39,17 @@ public class CredentialServiceImpl implements CredentialService
     public Future<JsonObject> create(Long userId, JsonObject payload)
     {
         return PayloadValidator.of(payload)
+
             .requireNonEmpty(Constants.NAME, "Credential name is required")
+
             .requireNonEmpty(Constants.USERNAME, "Username is required")
+
             .requireNonEmpty(Constants.SECRET, "Secret is required")
+
             .oneOfIfPresent(Constants.AUTH_TYPE, Constants.AUTH_TYPES, AUTH_TYPE_MESSAGE)
+
             .validate()
+
             .compose(valid -> encrypt(payload.getString(Constants.SECRET)))
             .compose(encryptedSecret -> credentialRepository.create(userId, new JsonObject()
                 .put(Constants.NAME, payload.getString(Constants.NAME))
@@ -69,11 +75,17 @@ public class CredentialServiceImpl implements CredentialService
     public Future<JsonObject> update(Long userId, Long id, JsonObject payload)
     {
         return PayloadValidator.of(payload)
+
             .nonEmptyIfPresent(Constants.NAME, "Credential name cannot be empty")
+
             .nonEmptyIfPresent(Constants.USERNAME, "Username cannot be empty")
+
             .nonEmptyIfPresent(Constants.SECRET, "Secret cannot be empty")
+
             .oneOfIfPresent(Constants.AUTH_TYPE, Constants.AUTH_TYPES, AUTH_TYPE_MESSAGE)
+
             .validate()
+
             .compose(valid -> payload.containsKey(Constants.SECRET) ? encrypt(payload.getString(Constants.SECRET)) : Future.<String>succeededFuture())
             .compose(encryptedSecret -> credentialRepository.update(userId, id, new JsonObject()
                 .put(Constants.NAME, payload.getString(Constants.NAME))
