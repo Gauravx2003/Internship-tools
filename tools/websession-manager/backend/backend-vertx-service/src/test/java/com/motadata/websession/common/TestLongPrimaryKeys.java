@@ -1,7 +1,6 @@
 package com.motadata.websession.common;
 
 import com.motadata.websession.common.error.ApiException;
-import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.common.validator.PayloadValidator;
 import com.motadata.websession.config.AppConfig;
 import com.motadata.websession.modules.auth.repository.PgUserRepository;

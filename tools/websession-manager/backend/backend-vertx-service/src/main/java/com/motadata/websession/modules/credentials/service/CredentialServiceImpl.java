@@ -3,7 +3,6 @@ package com.motadata.websession.modules.credentials.service;
 import com.motadata.websession.common.Constants;
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.common.error.ErrorCodes;
-import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.common.validator.PayloadValidator;
 import com.motadata.websession.config.AppConfig;
 import com.motadata.websession.modules.credentials.repository.CredentialRepository;
@@ -12,8 +11,6 @@ import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
-
-import java.util.Optional;
 
 public class CredentialServiceImpl implements CredentialService
 {

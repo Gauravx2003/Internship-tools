@@ -2,7 +2,6 @@ package com.motadata.websession.common.validator;
 
 import com.motadata.websession.common.error.ApiException;
 import com.motadata.websession.common.error.ErrorCodes;
-import com.motadata.websession.common.util.JsonUtil;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 
@@ -102,7 +101,7 @@ public class PayloadValidator
     {
 
       Long value = json.getLong(field);
-      
+
       return value != null && value <= 0;
 
     }, message));

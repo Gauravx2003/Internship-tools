@@ -1,7 +1,6 @@
 package com.motadata.websession.websocket;
 
 import com.motadata.websession.common.Constants;
-import com.motadata.websession.common.util.JsonUtil;
 import com.motadata.websession.modules.credentials.service.CredentialService;
 import com.motadata.websession.modules.hosts.service.HostService;
 import io.vertx.core.Future;
